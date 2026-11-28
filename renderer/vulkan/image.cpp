@@ -222,8 +222,8 @@ void image::generate_mipmaps(context &context)
 		barrier.subresourceRange.levelCount = 1;
 		barrier.subresourceRange.baseArrayLayer = 0;
 		barrier.subresourceRange.layerCount = m_info.m_layers;
-		barrier.srcAccessMask = 0;
-		barrier.dstAccessMask = 0;
+		barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+		barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
 		vkCmdPipelineBarrier(command_buffer.m_handle, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
 		                     0, nullptr, 0, nullptr, 1, &barrier);
 
