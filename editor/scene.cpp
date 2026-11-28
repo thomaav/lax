@@ -63,6 +63,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	/* Update uniforms. */
 	m_uniforms.view = m_camera.m_view;
 	m_uniforms.projection = m_camera.m_projection;
+	m_uniforms.camera_position = glm::vec4(m_camera.get_position(), 1.0f);
 
 	/* Update lights. Lights beyond what the shaders support are ignored. */
 	m_uniforms.ambient = glm::vec4(0.0f);

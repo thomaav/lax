@@ -42,6 +42,8 @@ struct scene_uniforms
 {
 	glm::mat4 view;
 	glm::mat4 projection;
+	/* World space, w unused. */
+	glm::vec4 camera_position;
 	/* Color times intensity, summed over all enabled ambient lights. */
 	glm::vec4 ambient;
 	u32 directional_light_count;
@@ -50,8 +52,8 @@ struct scene_uniforms
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 };
-static_assert(sizeof(scene_uniforms) ==
-                  4 * 4 * 4 * 2 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights + 4 * 4 * 2 * max_point_lights,
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights +
+                                            4 * 4 * 2 * max_point_lights,
               "Unexpected scene struct uniform size");
 
 class scene

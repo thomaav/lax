@@ -123,6 +123,10 @@ public:
 
 	void build(glm::vec3 position, glm::vec3 target);
 	void update(float aspect_ratio);
+	glm::vec3 get_position() const
+	{
+		return m_position;
+	}
 
 	glm::mat4 m_view;
 	glm::mat4 m_projection;

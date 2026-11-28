@@ -28,6 +28,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
 	mat4 projection;
+	vec4 camera_position;
 	vec4 ambient;
 	uint directional_light_count;
 	uint point_light_count;
@@ -43,14 +44,34 @@ layout(push_constant) uniform push_constants_block
 	float alpha_cutoff;
 } mesh_uniforms;
 
-/* Diffuse (Lambertian) lighting from all lights. */
-vec3 compute_lighting(vec3 normal)
+/* Placeholders until materials provide these, e.g. from glTF's metallic-roughness textures. */
+#define SPECULAR_STRENGTH 0.2
+#define SHININESS 32.0
+
+struct lighting_terms
 {
-	vec3 lighting = scene_uniforms.ambient.rgb;
+	vec3 diffuse;
+	vec3 specular;
+};
+
+/* Blinn-Phong for one light, with light_direction pointing towards the light. */
+void add_light(inout lighting_terms lighting, vec3 normal, vec3 view_direction, vec3 light_direction, vec3 radiance)
+{
+	const float n_dot_l = max(dot(normal, light_direction), 0.0);
+	const vec3 half_vector = normalize(light_direction + view_direction);
+	lighting.diffuse += radiance * n_dot_l;
+	/* Scaling by n_dot_l fades the highlight out as the surface turns away from the light, instead of cutting it off. */
+	lighting.specular += radiance * pow(max(dot(normal, half_vector), 0.0), SHININESS) * n_dot_l;
+}
+
+lighting_terms compute_lighting(vec3 normal)
+{
+	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
+	lighting_terms lighting = lighting_terms(scene_uniforms.ambient.rgb, vec3(0.0));
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
-		lighting += light.radiance.rgb * max(dot(normal, light.direction.xyz), 0.0);
+		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)
 	{
@@ -60,7 +81,7 @@ vec3 compute_lighting(vec3 normal)
 		/* Inverse square falloff, windowed to reach zero at the range, as in KHR_lights_punctual. */
 		const float window = clamp(1.0 - pow(distance / light.position_range.w, 4.0), 0.0, 1.0);
 		const float attenuation = window * window / (distance * distance);
-		lighting += light.radiance.rgb * attenuation * max(dot(normal, to_light / distance), 0.0);
+		add_light(lighting, normal, view_direction, to_light / distance, light.radiance.rgb * attenuation);
 	}
 	return lighting;
 }
@@ -81,7 +102,9 @@ void main()
 	{
 		normal = -normal;
 	}
-	const vec3 color = base_color.rgb * compute_lighting(normal);
+	/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base color. */
+	const lighting_terms lighting = compute_lighting(normal);
+	const vec3 color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
 
 #if defined(ALPHA_TO_COVERAGE)
 	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */
