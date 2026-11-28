@@ -165,17 +165,17 @@ void camera::update(float aspect_ratio)
 	static double last_mouse_y = mouse_y;
 	if (right_mouse_pressed)
 	{
-		m_yaw += (mouse_x - last_mouse_x) * m_sensitivity * delta_frame;
-		m_pitch = std::clamp(m_pitch + (float)((last_mouse_y - mouse_y) * m_sensitivity * delta_frame), -89.0f, 89.0f);
+		m_yaw += (float)(mouse_x - last_mouse_x) * m_rotate_degrees_per_pixel;
+		m_pitch = std::clamp(m_pitch + (float)(last_mouse_y - mouse_y) * m_rotate_degrees_per_pixel, -89.0f, 89.0f);
 		m_forward.x = cos(glm::radians(m_yaw)) * cos(glm::radians(m_pitch));
 		m_forward.y = sin(glm::radians(m_pitch));
 		m_forward.z = sin(glm::radians(m_yaw)) * cos(glm::radians(m_pitch));
 	}
 	if (middle_mouse_pressed)
 	{
-		m_position += m_up * (float)((last_mouse_y - mouse_y) * m_speed / 5.0f * delta_frame);
-		m_position += glm::normalize(glm::cross(m_forward, m_up)) *
-		              (float)((mouse_x - last_mouse_x) * m_speed / 5.0f * delta_frame);
+		m_position += m_up * (float)(last_mouse_y - mouse_y) * m_pan_units_per_pixel;
+		m_position +=
+		    glm::normalize(glm::cross(m_forward, m_up)) * (float)(mouse_x - last_mouse_x) * m_pan_units_per_pixel;
 	}
 	last_mouse_x = mouse_x;
 	last_mouse_y = mouse_y;
