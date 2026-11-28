@@ -34,6 +34,9 @@ public:
 	/* Resources are visible to all stages, so layouts with the same resources are compatible and descriptors or push
 	 * constants set for one pipeline stay bound when another is bound. */
 	static constexpr VkShaderStageFlags resource_stages = VK_SHADER_STAGE_ALL;
+	/* Layouts are only compatible with identical push constant ranges, so every layout declares the full range Vulkan
+	 * guarantees, however much its shaders use. */
+	static constexpr u32 max_push_constants_size = 128;
 
 	VkPipelineLayout m_handle = {};
 	u32 m_push_constants_size = 0;

@@ -30,6 +30,8 @@ void pipeline_layout::add_shader(const shader_module &shader)
 	}
 
 	m_push_constants_size = std::max(m_push_constants_size, shader.m_push_constants_size);
+	assert_if(m_push_constants_size > max_push_constants_size, "Shader push constants exceed %u bytes",
+	          max_push_constants_size);
 }
 
 void pipeline_layout::build(device &device)
@@ -44,22 +46,14 @@ void pipeline_layout::build(device &device)
 	VkPushConstantRange push_constants = {};
 	push_constants.stageFlags = resource_stages;
 	push_constants.offset = 0;
-	push_constants.size = m_push_constants_size;
+	push_constants.size = max_push_constants_size;
 
 	VkPipelineLayoutCreateInfo pipeline_layout_info = {};
 	pipeline_layout_info.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 	pipeline_layout_info.setLayoutCount = 1;
 	pipeline_layout_info.pSetLayouts = &m_dset_layout.m_handle;
-	if (m_push_constants_size > 0)
-	{
-		pipeline_layout_info.pushConstantRangeCount = 1;
-		pipeline_layout_info.pPushConstantRanges = &push_constants;
-	}
-	else
-	{
-		pipeline_layout_info.pushConstantRangeCount = 0;
-		pipeline_layout_info.pPushConstantRanges = nullptr;
-	}
+	pipeline_layout_info.pushConstantRangeCount = 1;
+	pipeline_layout_info.pPushConstantRanges = &push_constants;
 	VULKAN_ASSERT_SUCCESS(vkCreatePipelineLayout(device.m_logical.m_handle, &pipeline_layout_info, nullptr, &m_handle));
 
 	m_device_handle = device.m_logical.m_handle;
