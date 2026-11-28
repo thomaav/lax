@@ -10,6 +10,7 @@
 #include <renderer/vulkan/image.h>
 #include <utils/util.h>
 
+#include "light.h"
 #include "object.h"
 #include "settings.h"
 
@@ -45,6 +46,9 @@ public:
 	vulkan::sampler m_mesh_sampler = {};
 	estorage<ref<static_mesh>> m_static_mesh_storage = {};
 	estorage<ref<skybox>> m_skybox_storage = {};
+	estorage<ambient_light> m_ambient_light_storage = {};
+	estorage<directional_light> m_directional_light_storage = {};
+	estorage<point_light> m_point_light_storage = {};
 
 	/* A single ground quad generated in the vertex shader. */
 	vulkan::pipeline m_grid_pipeline = {};

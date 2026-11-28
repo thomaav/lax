@@ -167,6 +167,26 @@ void ui::generate_console()
 	ImGui::End();
 }
 
+/* Clicking a light toggles it. Disabled lights are dimmed. */
+static void generate_light_entry(entity e, const char *name, bool &enabled)
+{
+	const bool was_enabled = enabled;
+	if (!was_enabled)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+	}
+	char label[64];
+	snprintf(label, sizeof(label), "[e%llu] %s", (unsigned long long)e, name);
+	if (ImGui::Selectable(label))
+	{
+		enabled = !enabled;
+	}
+	if (!was_enabled)
+	{
+		ImGui::PopStyleColor();
+	}
+}
+
 void ui::generate_scene()
 {
 	ImGui::Begin("Scene", nullptr, default_window_flags);
@@ -184,6 +204,18 @@ void ui::generate_scene()
 			for (auto &[e, skybox] : m_editor->m_scene.m_skybox_storage)
 			{
 				ImGui::Text("[e%llu] Skybox", (unsigned long long)e);
+			}
+			for (auto &[e, light] : m_editor->m_scene.m_ambient_light_storage)
+			{
+				generate_light_entry(e, "Ambient light", light.m_enabled);
+			}
+			for (auto &[e, light] : m_editor->m_scene.m_directional_light_storage)
+			{
+				generate_light_entry(e, "Directional light", light.m_enabled);
+			}
+			for (auto &[e, light] : m_editor->m_scene.m_point_light_storage)
+			{
+				generate_light_entry(e, "Point light", light.m_enabled);
 			}
 			ImGui::TreePop();
 		}
