@@ -34,8 +34,6 @@ void glfw_window::init()
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 	glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
-	/* Borderless windowed fullscreen: a plain window covering the monitor, without exclusive fullscreen. Exclusive
-	 * fullscreen changes the display mode, which is slow on startup and teardown and blanks the screen. */
 	GLFWmonitor *monitor = glfwGetPrimaryMonitor();
 	const GLFWvidmode *mode = glfwGetVideoMode(monitor);
 	int monitor_x = 0;
@@ -45,7 +43,7 @@ void glfw_window::init()
 	glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
 	glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
 	m_window = glfwCreateWindow(mode->width, mode->height, "lax", nullptr, nullptr);
-	glfwSetWindowPos(m_window, monitor_x, monitor_y); /* Not supported on Wayland, where the compositor decides. */
+	glfwSetWindowPos(m_window, monitor_x, monitor_y);
 	glfwShowWindow(m_window);
 
 	glfwSetKeyCallback(m_window, default_key_callback);

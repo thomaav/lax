@@ -1,14 +1,11 @@
 cmake_minimum_required(VERSION 3.25 FATAL_ERROR)
 
-# The compiler and dependency toolchain are chosen by CMakePresets.json (or the command line), not here.
 project(lax LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON CACHE INTERNAL "")
 
-# The editor loads assets from "bin/assets/..." relative to the working directory, so run it from the build
-# directory: ./bin/editor
 set(LAX_OUTPUT_DIR ${CMAKE_BINARY_DIR}/bin)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${LAX_OUTPUT_DIR})
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/lib)
@@ -62,12 +59,10 @@ target_link_libraries(editor
 )
 target_include_directories(editor PUBLIC ${CMAKE_SOURCE_DIR})
 
-# Image decoding is far too slow unoptimized; always optimize stb, even in Debug builds.
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
   set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-O2")
 endif()
 
-# Assets: copy everything except shader sources, which are compiled into the same tree below.
 add_custom_target(copy_assets
   COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
           ${CMAKE_SOURCE_DIR}/assets/images ${LAX_OUTPUT_DIR}/assets/images
@@ -77,7 +72,6 @@ add_custom_target(copy_assets
           ${CMAKE_SOURCE_DIR}/assets/shaders/metal_library.metal ${LAX_OUTPUT_DIR}/assets/shaders/metal_library.metal
 )
 
-# Shaders: compile each GLSL source to SPIR-V; only changed shaders are rebuilt.
 find_program(GLSLANG_VALIDATOR glslangValidator HINTS "$ENV{VULKAN_SDK}/Bin" "$ENV{VULKAN_SDK}/bin" REQUIRED)
 file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/assets/shaders/*.vert"

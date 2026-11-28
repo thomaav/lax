@@ -10,7 +10,6 @@
 
 void skybox::build(vulkan::context &context)
 {
-	/* Decode all faces in parallel, in cubemap layer order (+X, -X, +Y, -Y, +Z, -Z). */
 	static constexpr const char *face_paths[6] = {
 		"bin/assets/images/skybox/right.jpg", "bin/assets/images/skybox/left.jpg",
 		"bin/assets/images/skybox/top.jpg",   "bin/assets/images/skybox/bottom.jpg",
