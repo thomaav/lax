@@ -90,7 +90,7 @@ public:
 	glm::mat4 m_projection;
 
 private:
-	const float m_speed = 1.0f;
+	const float m_speed = 4.0f;
 	/* Per pixel the mouse moves, independent of the frame rate. */
 	const float m_rotate_degrees_per_pixel = 0.15f;
 	const float m_pan_units_per_pixel = 0.005f;

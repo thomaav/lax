@@ -3,26 +3,17 @@
 void scene::build(vulkan::context &context, const settings &settings)
 {
 	/* Camera. */
-	const glm::vec3 camera_position = glm::vec3(3.0f, 2.0f, 5.0f);
-	const glm::vec3 camera_target = glm::vec3(0.0f);
+	/* Sponza's nave runs along the x axis, about 30 m long. Start at one end, looking down it. */
+	const glm::vec3 camera_position = glm::vec3(-10.0f, 2.0f, 0.0f);
+	const glm::vec3 camera_target = glm::vec3(0.0f, 2.0f, 0.0f);
 	m_camera.build(camera_position, camera_target);
 
 	/* Static mesh objects. */
-	ref<assets::model> model = make_ref<assets::model>();
-	model->load("bin/assets/models/DamagedHelmet.glb");
-	for (int x = -2; x <= 2; ++x)
-	{
-		for (int y = -1; y <= 1; ++y)
-		{
-			ref<static_mesh> new_static_mesh = make_ref<static_mesh>();
-			new_static_mesh->build(context, model, settings.sample_count);
-			new_static_mesh->m_uniforms.model =
-			    glm::translate(new_static_mesh->m_uniforms.model, glm::vec3((float)x * 2.0f, 0.0f, (float)y * 2.0f));
-
-			entity e = create_entity();
-			m_static_mesh_storage[e] = new_static_mesh;
-		}
-	}
+	ref<assets::model> sponza = make_ref<assets::model>();
+	sponza->load("bin/assets/models/Sponza.glb");
+	ref<static_mesh> sponza_mesh = make_ref<static_mesh>();
+	sponza_mesh->build(context, sponza, settings.sample_count);
+	m_static_mesh_storage[create_entity()] = sponza_mesh;
 
 	/* Skybox object. */
 	entity skybox_e = create_entity();
