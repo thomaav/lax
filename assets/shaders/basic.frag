@@ -1,13 +1,27 @@
 #version 460
 
 layout(location = 0) in vec2 uv;
+layout(location = 1) in vec3 normal_in;
 
 layout(location = 0) out vec4 out_color;
+
+/* Must match max_directional_lights in scene.h. */
+#define MAX_DIRECTIONAL_LIGHTS 4
+
+struct directional_light
+{
+	/* Towards the light. */
+	vec4 direction;
+	vec4 radiance;
+};
 
 layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
 	mat4 projection;
+	vec4 ambient;
+	uint directional_light_count;
+	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
 
@@ -18,20 +32,41 @@ layout(push_constant) uniform push_constants_block
 	float alpha_cutoff;
 } mesh_uniforms;
 
+/* Diffuse (Lambertian) lighting from all lights. */
+vec3 compute_lighting(vec3 normal)
+{
+	vec3 lighting = scene_uniforms.ambient.rgb;
+	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
+	{
+		const directional_light light = scene_uniforms.directional_lights[i];
+		lighting += light.radiance.rgb * max(dot(normal, light.direction.xyz), 0.0);
+	}
+	return lighting;
+}
+
 void main()
 {
 	vec4 base_color = texture(diffuse, uv) * mesh_uniforms.base_color_factor;
-#if defined(ALPHA_TO_COVERAGE)
-	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */
-	float alpha = (base_color.a - mesh_uniforms.alpha_cutoff) / max(fwidth(base_color.a), 0.0001) + 0.5;
-	out_color = vec4(base_color.rgb, clamp(alpha, 0.0, 1.0));
-#else
-#if defined(ALPHA_MASK)
+#if defined(ALPHA_MASK) && !defined(ALPHA_TO_COVERAGE)
 	if (base_color.a < mesh_uniforms.alpha_cutoff)
 	{
 		discard;
 	}
 #endif
-	out_color = vec4(base_color.rgb, 1.0);
+
+	/* Double sided materials are lit on their back faces too, from the other side. */
+	vec3 normal = normalize(normal_in);
+	if (!gl_FrontFacing)
+	{
+		normal = -normal;
+	}
+	const vec3 color = base_color.rgb * compute_lighting(normal);
+
+#if defined(ALPHA_TO_COVERAGE)
+	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */
+	float alpha = (base_color.a - mesh_uniforms.alpha_cutoff) / max(fwidth(base_color.a), 0.0001) + 0.5;
+	out_color = vec4(color, clamp(alpha, 0.0, 1.0));
+#else
+	out_color = vec4(color, 1.0);
 #endif
 }

@@ -17,12 +17,30 @@
 using entity = u64;
 template <typename T> using estorage = std::unordered_map<entity, T>;
 
+/* Must match MAX_DIRECTIONAL_LIGHTS in the shaders. */
+static constexpr u32 max_directional_lights = 4;
+
+struct gpu_directional_light
+{
+	/* Towards the light, the opposite of the direction it travels in. */
+	glm::vec4 direction;
+	/* Color times intensity. */
+	glm::vec4 radiance;
+};
+
+/* Laid out to match std140. */
 struct scene_uniforms
 {
 	glm::mat4 view;
 	glm::mat4 projection;
+	/* Color times intensity, summed over all enabled ambient lights. */
+	glm::vec4 ambient;
+	u32 directional_light_count;
+	u32 padding[3];
+	gpu_directional_light directional_lights[max_directional_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2, "Unexpected scene struct uniform size");
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights,
+              "Unexpected scene struct uniform size");
 
 class scene
 {

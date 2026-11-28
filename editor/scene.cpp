@@ -64,6 +64,27 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.view = m_camera.m_view;
 	m_uniforms.projection = m_camera.m_projection;
 
+	/* Update lights. Directional lights beyond what the shaders support are ignored. */
+	m_uniforms.ambient = glm::vec4(0.0f);
+	for (const auto &[e, light] : m_ambient_light_storage)
+	{
+		if (light.m_enabled)
+		{
+			m_uniforms.ambient += glm::vec4(light.m_color * light.m_intensity, 0.0f);
+		}
+	}
+	m_uniforms.directional_light_count = 0;
+	for (const auto &[e, light] : m_directional_light_storage)
+	{
+		if (light.m_enabled && m_uniforms.directional_light_count < max_directional_lights)
+		{
+			m_uniforms.directional_lights[m_uniforms.directional_light_count++] = {
+				.direction = glm::vec4(-glm::normalize(light.m_direction), 0.0f),
+				.radiance = glm::vec4(light.m_color * light.m_intensity, 0.0f),
+			};
+		}
+	}
+
 	/* Update materials. */
 	m_mesh_pipelines.m_alpha_to_coverage = settings.enable_alpha_to_coverage;
 	if (m_sample_count != settings.sample_count)
