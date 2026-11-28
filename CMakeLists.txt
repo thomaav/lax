@@ -24,11 +24,12 @@ add_library(imgui
   ${imgui_SOURCE_DIR}/imgui_tables.cpp
   ${imgui_SOURCE_DIR}/imgui_widgets.cpp
   ${imgui_SOURCE_DIR}/imgui_demo.cpp
-  ${imgui_SOURCE_DIR}/imgui_impl_glfw.cpp
-  ${imgui_SOURCE_DIR}/imgui_impl_vulkan.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
 )
 target_compile_definitions(imgui PRIVATE IMGUI_IMPL_VULKAN_USE_VOLK=1)
 target_include_directories(imgui PRIVATE "${CMAKE_SOURCE_DIR}/third_party/volk")
+target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR})
 
 file(GLOB EDITOR_SOURCES "${PROJECT_SOURCE_DIR}/editor/*.cpp")
 file(GLOB ASSETS_SOURCES "${PROJECT_SOURCE_DIR}/assets/*.cpp")

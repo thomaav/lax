@@ -6,7 +6,6 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include <third_party/volk/volk.h>
-#include <vulkan/vulkan_profiles.hpp>
 #pragma clang diagnostic pop
 // clang-format on
 
@@ -88,12 +87,12 @@ void device::log_info()
 	logger::info("Picked physical device %s", device_properties.deviceName);
 }
 
-void device::build(instance &instance, VkSurfaceKHR surface, const VpProfileProperties &vp_profile_properties)
+void device::build(instance &instance, VkSurfaceKHR surface)
 {
 	find_physical_device(instance, surface, false);
 	VULKAN_ASSERT_NOT_NULL(m_physical.m_handle);
 
-	create_logical_device(instance, vp_profile_properties);
+	create_logical_device();
 	VULKAN_ASSERT_NOT_NULL(m_logical.m_handle);
 
 	volkLoadDevice(m_logical.m_handle);
@@ -128,6 +127,9 @@ void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool
 				suitable &= device_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
 			}
 
+			/* Must support Vulkan 1.4. */
+			suitable &= device_properties.apiVersion >= VK_API_VERSION_1_4;
+
 			/* Must have a queue with all capabilities (for now... simplest). */
 			std::optional<u32> queue_family_index = find_queue_family_with_all_capabilities(physical_devices[i]);
 			suitable &= queue_family_index.has_value();
@@ -154,13 +156,8 @@ void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool
 	assert_if(true, "No suitable physical device found");
 }
 
-void device::create_logical_device(instance &instance, const VpProfileProperties &vp_profile_properties)
+void device::create_logical_device()
 {
-	VkBool32 profile_supported = true;
-	vpGetPhysicalDeviceProfileSupport(instance.m_handle, m_physical.m_handle, &vp_profile_properties,
-	                                  &profile_supported);
-	assert_if(!profile_supported, "Requested Vulkan profile not supported, error at device creation");
-
 	u32 queue_index = find_queue_family_with_all_capabilities(m_physical.m_handle).value();
 	VkDeviceQueueCreateInfo queue_create_info = {};
 	queue_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
@@ -177,12 +174,14 @@ void device::create_logical_device(instance &instance, const VpProfileProperties
 	device_create_info.enabledExtensionCount = m_extensions.size();
 	device_create_info.ppEnabledExtensionNames = m_extensions.data();
 
-	VpDeviceCreateInfo vp_device_create_info{};
-	vp_device_create_info.pCreateInfo = &device_create_info;
-	vp_device_create_info.pEnabledFullProfiles = &vp_profile_properties;
-	vp_device_create_info.enabledFullProfileCount = 1;
+	/* Core features required by the renderer, all mandatory in Vulkan 1.3. */
+	VkPhysicalDeviceVulkan13Features vulkan13_features = {};
+	vulkan13_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+	vulkan13_features.synchronization2 = VK_TRUE;
+	vulkan13_features.dynamicRendering = VK_TRUE;
+	device_create_info.pNext = &vulkan13_features;
 
-	VULKAN_ASSERT_SUCCESS(vpCreateDevice(m_physical.m_handle, &vp_device_create_info, nullptr, &m_logical.m_handle));
+	VULKAN_ASSERT_SUCCESS(vkCreateDevice(m_physical.m_handle, &device_create_info, nullptr, &m_logical.m_handle));
 }
 
 } /* namespace vulkan */

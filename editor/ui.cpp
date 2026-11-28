@@ -5,9 +5,9 @@
 #pragma clang diagnostic ignored "-Weverything"
 #include <third_party/volk/volk.h>
 #include <third_party/imgui/imgui.h>
-#include <third_party/imgui/imgui_internal.h>v
-#include <third_party/imgui/imgui_impl_glfw.h>
-#include <third_party/imgui/imgui_impl_vulkan.h>
+#include <third_party/imgui/imgui_internal.h>
+#include <third_party/imgui/backends/imgui_impl_glfw.h>
+#include <third_party/imgui/backends/imgui_impl_vulkan.h>
 #pragma clang diagnostic pop
 // clang-format on
 

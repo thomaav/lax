@@ -9,8 +9,6 @@
 
 #include <platform/window.h>
 
-class VpProfileProperties;
-
 namespace vulkan
 {
 
@@ -24,7 +22,7 @@ public:
 	instance operator=(const instance &) = delete;
 
 	void add_extension(const char *extension);
-	void build(glfw_window &window, const VpProfileProperties &vp_profile_properties);
+	void build(glfw_window &window);
 
 	VkInstance m_handle = {};
 

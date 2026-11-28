@@ -8,7 +8,6 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include <third_party/volk/volk.h>
-#include <vulkan/vulkan_profiles.hpp>
 #pragma clang diagnostic pop
 // clang-format on
 
@@ -46,18 +45,14 @@ void context::build()
 	VULKAN_ASSERT_SUCCESS(volkInitialize());
 
 	m_device.add_extension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
-	const VpProfileProperties profile_properties = {
-		VP_LUNARG_MINIMUM_REQUIREMENTS_1_3_NAME,        //
-		VP_LUNARG_MINIMUM_REQUIREMENTS_1_3_SPEC_VERSION //
-	};
 
 	/* Instance initialization. */
 	m_window.init();
-	m_instance.build(m_window, profile_properties);
+	m_instance.build(m_window);
 	m_wsi.build_surface(m_window, m_instance);
 
 	/* Device initialization. */
-	m_device.build(m_instance, m_wsi.m_surface.handle, profile_properties);
+	m_device.build(m_instance, m_wsi.m_surface.handle);
 	m_wsi.build_swapchain(m_device);
 	m_queue.build(m_device);
 

@@ -42,12 +42,12 @@ public:
 
 	void add_extension(const char *extension);
 	void log_info();
-	void build(instance &instance, VkSurfaceKHR surface, const VpProfileProperties &vp_profile_properties);
+	void build(instance &instance, VkSurfaceKHR surface);
 	void wait();
 
 private:
 	void find_physical_device(instance &instance, VkSurfaceKHR surface, bool must_be_discrete);
-	void create_logical_device(instance &instance, const VpProfileProperties &vp_profile_properties);
+	void create_logical_device();
 
 	std::vector<const char *> m_extensions = {};
 };

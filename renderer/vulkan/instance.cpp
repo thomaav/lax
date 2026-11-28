@@ -1,10 +1,10 @@
 #include <algorithm>
+#include <cstring>
 #include <string_view>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include <third_party/volk/volk.h>
-#include <vulkan/vulkan_profiles.hpp>
 #pragma clang diagnostic pop
 
 #include <utils/log.h>
@@ -120,31 +120,36 @@ void instance::setup_debugging()
 	}
 }
 
-void instance::build(glfw_window &window, const VpProfileProperties &vp_profile_properties)
+void instance::build(glfw_window &window)
 {
-	VkBool32 profile_supported = true;
-	vpGetInstanceProfileSupport(nullptr, &vp_profile_properties, &profile_supported);
-	assert_if(!profile_supported, "Requested Vulkan profile not supported, error at instance creation");
+	u32 loader_version = VK_API_VERSION_1_0;
+	if (vkEnumerateInstanceVersion)
+	{
+		vkEnumerateInstanceVersion(&loader_version);
+	}
+	assert_if(loader_version < VK_API_VERSION_1_4, "Vulkan loader does not support Vulkan 1.4");
+
+	VkApplicationInfo application_info = {};
+	application_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+	application_info.pApplicationName = "lax";
+	application_info.pEngineName = "lax";
+	application_info.apiVersion = VK_API_VERSION_1_4;
 
 	VkInstanceCreateInfo instance_create_info = {};
 	instance_create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+	instance_create_info.pApplicationInfo = &application_info;
 	for (const char *extension : window.get_required_surface_extensions())
 	{
 		add_extension(extension);
 	}
 	check_layers_available();
-	instance_create_info.enabledExtensionCount = m_layers.size();
-	instance_create_info.ppEnabledExtensionNames = m_layers.data();
+	instance_create_info.enabledLayerCount = m_layers.size();
+	instance_create_info.ppEnabledLayerNames = m_layers.data();
 	check_extensions_available();
 	instance_create_info.enabledExtensionCount = m_extensions.size();
 	instance_create_info.ppEnabledExtensionNames = m_extensions.data();
 
-	VpInstanceCreateInfo vp_instance_create_info = {};
-	vp_instance_create_info.pEnabledFullProfiles = &vp_profile_properties;
-	vp_instance_create_info.enabledFullProfileCount = 1;
-	vp_instance_create_info.pCreateInfo = &instance_create_info;
-
-	VULKAN_ASSERT_SUCCESS(vpCreateInstance(&vp_instance_create_info, nullptr, &m_handle));
+	VULKAN_ASSERT_SUCCESS(vkCreateInstance(&instance_create_info, nullptr, &m_handle));
 	volkLoadInstance(m_handle);
 	setup_debugging();
 }
