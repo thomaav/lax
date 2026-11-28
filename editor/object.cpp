@@ -74,19 +74,19 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model)
 	m_model = model;
 
 	/* Vertex buffer. */
-	m_vertex_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-	                                                               sizeof(m_model->m_meshes[0].m_vertices[0]) *
-	                                                                   m_model->m_meshes[0].m_vertices.size());
-	m_vertex_buffer.fill(m_model->m_meshes[0].m_vertices.data(),
-	                     sizeof(m_model->m_meshes[0].m_vertices[0]) * m_model->m_meshes[0].m_vertices.size());
+	const std::vector<vertex> &vertices = m_model->m_meshes[0].m_vertices;
+	const VkDeviceSize vertices_size = sizeof(vertices[0]) * vertices.size();
+	m_vertex_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices_size,
+	                                                               vulkan::buffer_memory::gpu_only);
+	m_vertex_buffer.upload(context, vertices.data(), vertices_size);
 
 	/* Index buffer. */
-	m_index_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
-	                                                              sizeof(m_model->m_meshes[0].m_indices[0]) *
-	                                                                  m_model->m_meshes[0].m_indices.size());
-	m_index_buffer.fill(m_model->m_meshes[0].m_indices.data(),
-	                    sizeof(m_model->m_meshes[0].m_indices[0]) * m_model->m_meshes[0].m_indices.size());
-	m_index_count = m_model->m_meshes[0].m_indices.size();
+	const std::vector<u32> &indices = m_model->m_meshes[0].m_indices;
+	const VkDeviceSize indices_size = sizeof(indices[0]) * indices.size();
+	m_index_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices_size,
+	                                                              vulkan::buffer_memory::gpu_only);
+	m_index_buffer.upload(context, indices.data(), indices_size);
+	m_index_count = indices.size();
 
 	/* Diffuse texture. */
 	m_diffuse_texture.build(context, { .m_format = VK_FORMAT_R8G8B8A8_SRGB,

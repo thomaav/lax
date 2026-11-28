@@ -132,6 +132,7 @@ void context::end_frame(texture &frame_texture)
 	                                       VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
 	command_buffer.end();
 
+	frame.m_uniform_allocator.flush();
 	frame.m_fence.reset();
 	m_queue.submit(command_buffer, frame.m_acquire_semaphore, VK_PIPELINE_STAGE_TRANSFER_BIT, present_semaphore,
 	               frame.m_fence);

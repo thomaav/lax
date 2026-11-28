@@ -124,7 +124,8 @@ void image::fill(context &context, const void *data, size_t size)
 
 void image::fill_layer(context &context, const void *data, size_t size, u32 layer)
 {
-	buffer staging_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, size);
+	buffer staging_buffer =
+	    context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, size, buffer_memory::cpu_to_gpu);
 	staging_buffer.fill(data, size);
 
 	command_buffer command_buffer = {};

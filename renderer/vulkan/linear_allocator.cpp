@@ -16,7 +16,7 @@ linear_allocator::~linear_allocator()
 void linear_allocator::build(VmaAllocator allocator, VkBufferUsageFlags usage, VkDeviceSize capacity,
                              VkDeviceSize alignment)
 {
-	m_buffer.build(allocator, usage, capacity);
+	m_buffer.build(allocator, usage, capacity, buffer_memory::cpu_to_gpu);
 	m_data = (u8 *)m_buffer.map();
 	m_alignment = alignment;
 	m_offset = 0;
@@ -30,6 +30,14 @@ linear_allocation linear_allocator::allocate(VkDeviceSize size)
 	m_offset = offset + size;
 
 	return { .m_buffer = m_buffer.m_handle, .m_offset = offset, .m_data = m_data + offset };
+}
+
+void linear_allocator::flush()
+{
+	if (m_offset > 0)
+	{
+		m_buffer.flush(0, m_offset);
+	}
 }
 
 void linear_allocator::reset()

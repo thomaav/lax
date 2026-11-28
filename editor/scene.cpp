@@ -49,13 +49,12 @@ void scene::build(vulkan::context &context, const settings &settings)
 	ref<assets::model> grid_model = make_ref<assets::model>();
 	grid_model->generate_grid();
 
+	const std::vector<vertex> &grid_vertices = grid_model->m_meshes[0].m_vertices;
+	const VkDeviceSize grid_vertices_size = sizeof(grid_vertices[0]) * grid_vertices.size();
 	m_grid.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
-	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-	    sizeof(grid_model->m_meshes[0].m_vertices[0]) * grid_model->m_meshes[0].m_vertices.size());
-	m_grid.m_vertex_buffer.fill(grid_model->m_meshes[0].m_vertices.data(),
-	                            sizeof(grid_model->m_meshes[0].m_vertices[0]) *
-	                                grid_model->m_meshes[0].m_vertices.size());
-	m_grid.m_vertex_count = grid_model->m_meshes[0].m_vertices.size();
+	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, grid_vertices_size, vulkan::buffer_memory::gpu_only);
+	m_grid.m_vertex_buffer.upload(context, grid_vertices.data(), grid_vertices_size);
+	m_grid.m_vertex_count = grid_vertices.size();
 
 	m_grid.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/grid.vert.spv");
 	m_grid.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/grid.frag.spv");
@@ -67,13 +66,12 @@ void scene::build(vulkan::context &context, const settings &settings)
 	ref<assets::model> plane_model = make_ref<assets::model>();
 	plane_model->generate_plane();
 
+	const std::vector<vertex> &plane_vertices = plane_model->m_meshes[0].m_vertices;
+	const VkDeviceSize plane_vertices_size = sizeof(plane_vertices[0]) * plane_vertices.size();
 	m_plane.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
-	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
-	    sizeof(plane_model->m_meshes[0].m_vertices[0]) * plane_model->m_meshes[0].m_vertices.size());
-	m_plane.m_vertex_buffer.fill(plane_model->m_meshes[0].m_vertices.data(),
-	                             sizeof(plane_model->m_meshes[0].m_vertices[0]) *
-	                                 plane_model->m_meshes[0].m_vertices.size());
-	m_plane.m_vertex_count = plane_model->m_meshes[0].m_vertices.size();
+	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, plane_vertices_size, vulkan::buffer_memory::gpu_only);
+	m_plane.m_vertex_buffer.upload(context, plane_vertices.data(), plane_vertices_size);
+	m_plane.m_vertex_count = plane_vertices.size();
 
 	m_plane.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/plane.vert.spv");
 	m_plane.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/plane.frag.spv");

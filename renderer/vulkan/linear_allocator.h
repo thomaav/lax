@@ -33,6 +33,7 @@ public:
 
 	void build(VmaAllocator allocator, VkBufferUsageFlags usage, VkDeviceSize capacity, VkDeviceSize alignment);
 	linear_allocation allocate(VkDeviceSize size);
+	void flush();
 	void reset();
 
 private:

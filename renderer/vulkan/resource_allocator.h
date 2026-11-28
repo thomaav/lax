@@ -27,8 +27,7 @@ public:
 	void build(instance &instance, device &device);
 
 	/* (TODO, thoave01): Remove this too. */
-	buffer allocate_buffer(VkBufferUsageFlags usage, VkDeviceSize size);
-	void allocate_buffer(buffer &buffer, VkBufferUsageFlags usage, VkDeviceSize size);
+	buffer allocate_buffer(VkBufferUsageFlags usage, VkDeviceSize size, buffer_memory memory);
 
 	VmaAllocator m_allocator = VK_NULL_HANDLE;
 

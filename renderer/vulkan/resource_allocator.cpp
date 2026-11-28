@@ -38,16 +38,11 @@ void resource_allocator::build(instance &instance, device &device)
 	vmaCreateAllocator(&alloc_info, &m_allocator);
 }
 
-buffer resource_allocator::allocate_buffer(VkBufferUsageFlags usage, VkDeviceSize size)
+buffer resource_allocator::allocate_buffer(VkBufferUsageFlags usage, VkDeviceSize size, buffer_memory memory)
 {
 	buffer buffer = {};
-	buffer.build(m_allocator, usage, size);
+	buffer.build(m_allocator, usage, size, memory);
 	return buffer;
-}
-
-void resource_allocator::allocate_buffer(buffer &buffer, VkBufferUsageFlags usage, VkDeviceSize size)
-{
-	buffer.build(m_allocator, usage, size);
 }
 
 } /* namespace vulkan */
