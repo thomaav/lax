@@ -7,6 +7,7 @@ layout(location = 3) in vec4 color;
 
 layout(location = 0) out vec2 uv_out;
 layout(location = 1) out vec3 normal_out;
+layout(location = 2) out vec3 position_out;
 
 layout(std140, set = 0, binding = 0) uniform ubo_block
 {
@@ -25,6 +26,7 @@ void main() {
 	uv_out = uv_in;
 	/* The inverse transpose keeps normals perpendicular to the surface under non-uniform scaling. */
 	normal_out = transpose(inverse(mat3(mesh_uniforms.model))) * normal;
-    gl_Position =
-		scene_uniforms.projection * scene_uniforms.view * mesh_uniforms.model * vec4(position, 1.0f);
+	const vec4 world_position = mesh_uniforms.model * vec4(position, 1.0f);
+	position_out = world_position.xyz;
+	gl_Position = scene_uniforms.projection * scene_uniforms.view * world_position;
 }

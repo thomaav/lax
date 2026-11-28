@@ -2,16 +2,25 @@
 
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec3 normal_in;
+layout(location = 2) in vec3 position;
 
 layout(location = 0) out vec4 out_color;
 
-/* Must match max_directional_lights in scene.h. */
+/* Must match max_directional_lights and max_point_lights in scene.h. */
 #define MAX_DIRECTIONAL_LIGHTS 4
+#define MAX_POINT_LIGHTS 16
 
 struct directional_light
 {
 	/* Towards the light. */
 	vec4 direction;
+	vec4 radiance;
+};
+
+struct point_light
+{
+	/* Position in xyz, range in w. */
+	vec4 position_range;
 	vec4 radiance;
 };
 
@@ -21,7 +30,9 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	mat4 projection;
 	vec4 ambient;
 	uint directional_light_count;
+	uint point_light_count;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
+	point_light point_lights[MAX_POINT_LIGHTS];
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
 
@@ -40,6 +51,16 @@ vec3 compute_lighting(vec3 normal)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
 		lighting += light.radiance.rgb * max(dot(normal, light.direction.xyz), 0.0);
+	}
+	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)
+	{
+		const point_light light = scene_uniforms.point_lights[i];
+		const vec3 to_light = light.position_range.xyz - position;
+		const float distance = max(length(to_light), 0.0001);
+		/* Inverse square falloff, windowed to reach zero at the range, as in KHR_lights_punctual. */
+		const float window = clamp(1.0 - pow(distance / light.position_range.w, 4.0), 0.0, 1.0);
+		const float attenuation = window * window / (distance * distance);
+		lighting += light.radiance.rgb * attenuation * max(dot(normal, to_light / distance), 0.0);
 	}
 	return lighting;
 }
