@@ -79,19 +79,30 @@ file(GLOB SHADER_SOURCES CONFIGURE_DEPENDS
   "${CMAKE_SOURCE_DIR}/assets/shaders/*.comp"
 )
 set(SHADER_OUTPUTS)
-foreach(shader ${SHADER_SOURCES})
-  get_filename_component(shader_name ${shader} NAME)
-  set(spirv ${LAX_OUTPUT_DIR}/assets/shaders/${shader_name}.spv)
+# Compiles assets/shaders/<source> to <output>.spv, with any further arguments as preprocessor defines.
+function(add_shader source output)
+  set(shader ${CMAKE_SOURCE_DIR}/assets/shaders/${source})
+  set(spirv ${LAX_OUTPUT_DIR}/assets/shaders/${output}.spv)
+  list(TRANSFORM ARGN PREPEND "-D" OUTPUT_VARIABLE defines)
   add_custom_command(
     OUTPUT ${spirv}
     COMMAND ${CMAKE_COMMAND} -E make_directory ${LAX_OUTPUT_DIR}/assets/shaders
-    COMMAND ${GLSLANG_VALIDATOR} -V ${shader} -o ${spirv}
+    COMMAND ${GLSLANG_VALIDATOR} -V ${defines} ${shader} -o ${spirv}
     DEPENDS ${shader}
-    COMMENT "Compiling shader ${shader_name}"
+    COMMENT "Compiling shader ${output}"
     VERBATIM
   )
-  list(APPEND SHADER_OUTPUTS ${spirv})
+  set(SHADER_OUTPUTS ${SHADER_OUTPUTS} ${spirv} PARENT_SCOPE)
+endfunction()
+
+foreach(shader ${SHADER_SOURCES})
+  get_filename_component(shader_name ${shader} NAME)
+  add_shader(${shader_name} ${shader_name})
 endforeach()
+
+# Variants.
+add_shader(basic.frag basic_mask.frag ALPHA_MASK)
+
 add_custom_target(shaders DEPENDS ${SHADER_OUTPUTS})
 
 add_dependencies(editor copy_assets shaders)

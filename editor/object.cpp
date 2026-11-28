@@ -74,7 +74,7 @@ void mesh_pipelines::build(vulkan::context &context, VkSampleCountFlagBits sampl
 	m_opaque.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
 	m_opaque.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
 	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
-	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic_masked.frag.spv");
+	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic_mask.frag.spv");
 	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked })
 	{
 		pipeline->set_dynamic_cull_mode();

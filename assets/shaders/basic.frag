@@ -20,6 +20,12 @@ layout(push_constant) uniform push_constants_block
 
 void main()
 {
-	vec4 base_color = texture(diffuse, uv);
-	out_color = vec4(base_color.rgb * mesh_uniforms.base_color_factor.rgb, 1.0);
+	vec4 base_color = texture(diffuse, uv) * mesh_uniforms.base_color_factor;
+#ifdef ALPHA_MASK
+	if (base_color.a < mesh_uniforms.alpha_cutoff)
+	{
+		discard;
+	}
+#endif
+	out_color = vec4(base_color.rgb, 1.0);
 }
