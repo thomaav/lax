@@ -37,6 +37,7 @@ public:
 	} m_logical = {};
 
 	bool m_unified_image_layouts = false;
+	bool m_sampler_anisotropy = false;
 
 	void add_extension(const char *extension);
 	void build(instance &instance, VkSurfaceKHR surface);

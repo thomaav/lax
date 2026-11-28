@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include <utils/util.h>
@@ -229,26 +230,27 @@ void texture::build(context &context, const image_info &image_info)
 	m_image.build(context.m_resource_allocator.m_allocator, image_info);
 	m_image_view.build(context.m_device, m_image);
 
+	const bool anisotropy = context.m_device.m_sampler_anisotropy;
+	const float max_anisotropy = std::min(16.0f, context.m_device.m_physical.m_properties.limits.maxSamplerAnisotropy);
 	VkSamplerCreateInfo sampler_info = {
-		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, //
-		.pNext = nullptr,                               //
-		.flags = 0,                                     //
-		.magFilter = VK_FILTER_LINEAR,                  //
-		.minFilter = VK_FILTER_LINEAR,                  //
-		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,    //
-		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
-		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
-		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
-		.mipLodBias = 0.0f,                             //
-		.anisotropyEnable = VK_FALSE,
-		/* (TODO, thoave01): Anisotropy. */              //
-		.maxAnisotropy = 0.0f,                           //
-		.compareEnable = VK_FALSE,                       //
-		.compareOp = VK_COMPARE_OP_ALWAYS,               //
-		.minLod = 0.0f,                                  //
-		.maxLod = (float)m_image.m_mip_levels - 1.0f,    //
-		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK, //
-		.unnormalizedCoordinates = VK_FALSE,             //
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,      //
+		.pNext = nullptr,                                    //
+		.flags = 0,                                          //
+		.magFilter = VK_FILTER_LINEAR,                       //
+		.minFilter = VK_FILTER_LINEAR,                       //
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,         //
+		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
+		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
+		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
+		.mipLodBias = 0.0f,                                  //
+		.anisotropyEnable = anisotropy,                      //
+		.maxAnisotropy = anisotropy ? max_anisotropy : 1.0f, //
+		.compareEnable = VK_FALSE,                           //
+		.compareOp = VK_COMPARE_OP_ALWAYS,                   //
+		.minLod = 0.0f,                                      //
+		.maxLod = (float)m_image.m_mip_levels - 1.0f,        //
+		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,     //
+		.unnormalizedCoordinates = VK_FALSE,                 //
 	};
 	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &sampler_info, nullptr, &m_sampler));
 }

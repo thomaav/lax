@@ -195,11 +195,19 @@ void device::create_logical_device()
 	}
 	logger::info("Unified image layouts %s", m_unified_image_layouts ? "enabled" : "not supported");
 
+	VkPhysicalDeviceFeatures supported_features = {};
+	vkGetPhysicalDeviceFeatures(m_physical.m_handle, &supported_features);
+	VkPhysicalDeviceFeatures core_features = {};
+	core_features.samplerAnisotropy = supported_features.samplerAnisotropy;
+	m_sampler_anisotropy = supported_features.samplerAnisotropy;
+	logger::info("Sampler anisotropy %s", m_sampler_anisotropy ? "enabled" : "not supported");
+
 	add_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
 
 	VkDeviceCreateInfo device_create_info = {};
 	device_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
 	device_create_info.pNext = features;
+	device_create_info.pEnabledFeatures = &core_features;
 	device_create_info.pQueueCreateInfos = &queue_create_info;
 	device_create_info.queueCreateInfoCount = 1;
 	device_create_info.enabledExtensionCount = m_extensions.size();
