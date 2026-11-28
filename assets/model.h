@@ -25,12 +25,24 @@ static_assert(sizeof(vertex) == 48, "Unexpected struct vertex size");
 namespace assets
 {
 
+enum class alpha_mode
+{
+	opaque,
+	mask,
+	blend,
+};
+
 struct material
 {
 	/* Multiplies the base color image. */
 	glm::vec4 m_base_color_factor = glm::vec4(1.0f);
 	/* Index into model::m_images. */
 	u32 m_base_color_image = 0;
+
+	alpha_mode m_alpha_mode = alpha_mode::opaque;
+	/* With alpha_mode::mask, fragments with a lower base color alpha are discarded. */
+	float m_alpha_cutoff = 0.5f;
+	bool m_double_sided = false;
 };
 
 class mesh

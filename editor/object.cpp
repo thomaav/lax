@@ -113,41 +113,80 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 		texture->m_image.generate_mipmaps(context);
 	}
 
-	/* Pipeline. */
-	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
-	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
-	m_pipeline.set_sample_count(sample_count);
-	m_pipeline.build(context.m_device);
+	/* Pipelines. Masked materials get their own fragment shader, since a shader that can discard prevents some
+	 * early depth test optimizations even for fragments it keeps. */
+	ref<vulkan::shader_module> vertex_shader = make_ref<vulkan::shader_module>();
+	vertex_shader->build(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
+	ref<vulkan::shader_module> fragment_shaders[2] = { make_ref<vulkan::shader_module>(),
+		                                               make_ref<vulkan::shader_module>() };
+	fragment_shaders[0]->build(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
+	fragment_shaders[1]->build(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT,
+	                           "bin/assets/shaders/basic_masked.frag.spv");
+	for (u32 masked = 0; masked < 2; ++masked)
+	{
+		for (u32 double_sided = 0; double_sided < 2; ++double_sided)
+		{
+			vulkan::pipeline &pipeline = m_pipelines[masked][double_sided];
+			pipeline.add_shader(vertex_shader);
+			pipeline.add_shader(fragment_shaders[masked]);
+			pipeline.set_cull_mode(double_sided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT);
+			pipeline.set_sample_count(sample_count);
+			pipeline.build(context.m_device);
+		}
+	}
 }
 
 void static_mesh::draw(vulkan::command_buffer &command_buffer)
 {
-	command_buffer.bind_pipeline(m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-	for (size_t mesh_idx = 0; mesh_idx < m_meshes.size(); ++mesh_idx)
+	/* Opaque meshes first, so their depth can reject hidden masked fragments, which are more expensive. Blended
+	 * materials are not supported yet, and are drawn as opaque. */
+	const vulkan::pipeline *bound_pipeline = nullptr;
+	for (const bool masked : { false, true })
 	{
-		const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
-		const assets::material &material = m_model->m_materials[mesh.m_material];
-		const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
+		for (size_t mesh_idx = 0; mesh_idx < m_meshes.size(); ++mesh_idx)
+		{
+			const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
+			const assets::material &material = m_model->m_materials[mesh.m_material];
+			const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
+			if ((material.m_alpha_mode == assets::alpha_mode::mask) != masked)
+			{
+				continue;
+			}
 
-		const mesh_uniforms uniforms = {
-			.model = m_uniforms.model * mesh.m_transform,
-			.base_color_factor = material.m_base_color_factor,
-		};
-		command_buffer.push_constants(uniforms);
-		constexpr VkDeviceSize offset = 0;
-		vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
-		vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
-		command_buffer.set_texture(1, *m_textures[material.m_base_color_image], VK_PIPELINE_BIND_POINT_GRAPHICS);
-		vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
-		                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
-		                 /* firstInstance = */ 0);
+			const vulkan::pipeline &pipeline = m_pipelines[masked][material.m_double_sided];
+			if (&pipeline != bound_pipeline)
+			{
+				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+				bound_pipeline = &pipeline;
+			}
+
+			const mesh_uniforms uniforms = {
+				.model = m_uniforms.model * mesh.m_transform,
+				.base_color_factor = material.m_base_color_factor,
+				.alpha_cutoff = material.m_alpha_cutoff,
+			};
+			command_buffer.push_constants(uniforms);
+			constexpr VkDeviceSize offset = 0;
+			vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
+			vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
+			command_buffer.set_texture(1, *m_textures[material.m_base_color_image], VK_PIPELINE_BIND_POINT_GRAPHICS);
+			vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
+			                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
+			                 /* firstInstance = */ 0);
+		}
 	}
 }
 
 void static_mesh::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
-	m_pipeline.set_sample_count(sample_count);
-	m_pipeline.update(context);
+	for (auto &pipelines : m_pipelines)
+	{
+		for (vulkan::pipeline &pipeline : pipelines)
+		{
+			pipeline.set_sample_count(sample_count);
+			pipeline.update(context);
+		}
+	}
 }
 
 void camera::build(glm::vec3 position, glm::vec3 target)

@@ -16,6 +16,7 @@ layout(push_constant) uniform push_constants_block
 {
 	mat4 model;
 	vec4 base_color_factor;
+	float alpha_cutoff;
 } mesh_uniforms;
 
 void main()
@@ -29,5 +30,5 @@ void main()
 	{
 		base_color = texture(diffuse, uv);
 	}
-	out_color = base_color * mesh_uniforms.base_color_factor;
+	out_color = vec4(base_color.rgb * mesh_uniforms.base_color_factor.rgb, 1.0);
 }

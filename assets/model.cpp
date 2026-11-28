@@ -1,7 +1,9 @@
+#include <string_view>
 #include <unordered_map>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
+#include <assimp/GltfMaterial.h>
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
 #include <assimp/scene.h>
@@ -47,6 +49,30 @@ void model::load_materials(const aiScene *scene, const char *path)
 		{
 			material.m_base_color_factor = { base_color_factor.r, base_color_factor.g, base_color_factor.b,
 				                             base_color_factor.a };
+		}
+
+		aiString assimp_alpha_mode = {};
+		if (AI_SUCCESS == assimp_material->Get(AI_MATKEY_GLTF_ALPHAMODE, assimp_alpha_mode))
+		{
+			const std::string_view mode = assimp_alpha_mode.C_Str();
+			if (mode == "MASK")
+			{
+				material.m_alpha_mode = alpha_mode::mask;
+			}
+			else if (mode == "BLEND")
+			{
+				material.m_alpha_mode = alpha_mode::blend;
+			}
+		}
+		float alpha_cutoff = 0.0f;
+		if (AI_SUCCESS == assimp_material->Get(AI_MATKEY_GLTF_ALPHACUTOFF, alpha_cutoff))
+		{
+			material.m_alpha_cutoff = alpha_cutoff;
+		}
+		int double_sided = 0;
+		if (AI_SUCCESS == assimp_material->Get(AI_MATKEY_TWOSIDED, double_sided))
+		{
+			material.m_double_sided = double_sided != 0;
 		}
 
 		/* glTF treats a missing base color texture as white, which is stored under the nullptr key. */

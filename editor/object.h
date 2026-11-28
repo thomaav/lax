@@ -23,8 +23,9 @@ struct mesh_uniforms
 {
 	glm::mat4 model;
 	glm::vec4 base_color_factor;
+	float alpha_cutoff;
 };
-static_assert(sizeof(mesh_uniforms) == 4 * 4 * 4 + 4 * 4, "Unexpected mesh struct uniform size");
+static_assert(sizeof(mesh_uniforms) == 4 * 4 * 4 + 4 * 4 + 4, "Unexpected mesh struct uniform size");
 
 class object
 {
@@ -77,7 +78,8 @@ public:
 	std::vector<gpu_mesh> m_meshes = {};
 	/* Indexed like assets::model::m_images. */
 	std::vector<uref<vulkan::texture>> m_textures = {};
-	vulkan::pipeline m_pipeline = {};
+	/* Indexed by [masked][double sided]. */
+	vulkan::pipeline m_pipelines[2][2];
 	/* Places the whole model in the world, on top of each mesh's own transform. */
 	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
 };

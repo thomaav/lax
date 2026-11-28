@@ -18,6 +18,7 @@ layout(push_constant) uniform push_constants_block
 {
 	mat4 model;
 	vec4 base_color_factor;
+	float alpha_cutoff;
 } mesh_uniforms;
 
 void main() {
