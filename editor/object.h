@@ -19,6 +19,13 @@ struct object_uniforms
 };
 static_assert(sizeof(object_uniforms) == 4 * 4 * 4, "Unexpected object struct uniform size");
 
+struct mesh_uniforms
+{
+	glm::mat4 model;
+	glm::vec4 base_color_factor;
+};
+static_assert(sizeof(mesh_uniforms) == 4 * 4 * 4 + 4 * 4, "Unexpected mesh struct uniform size");
+
 class object
 {
 public:

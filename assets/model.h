@@ -27,6 +27,8 @@ namespace assets
 
 struct material
 {
+	/* Multiplies the base color image. */
+	glm::vec4 m_base_color_factor = glm::vec4(1.0f);
 	/* Index into model::m_images. */
 	u32 m_base_color_image = 0;
 };

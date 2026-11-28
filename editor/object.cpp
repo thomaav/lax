@@ -129,7 +129,10 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 		const assets::material &material = m_model->m_materials[mesh.m_material];
 		const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
 
-		const object_uniforms uniforms = { .model = m_uniforms.model * mesh.m_transform };
+		const mesh_uniforms uniforms = {
+			.model = m_uniforms.model * mesh.m_transform,
+			.base_color_factor = material.m_base_color_factor,
+		};
 		command_buffer.push_constants(uniforms);
 		constexpr VkDeviceSize offset = 0;
 		vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);

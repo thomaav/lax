@@ -15,16 +15,19 @@ layout(set = 0, binding = 1) uniform sampler2D diffuse;
 layout(push_constant) uniform push_constants_block
 {
 	mat4 model;
-} object_uniforms;
+	vec4 base_color_factor;
+} mesh_uniforms;
 
 void main()
 {
+	vec4 base_color;
 	if (scene_uniforms.enable_mipmapping == 0u)
 	{
-		out_color = textureLod(diffuse, uv, 0);
+		base_color = textureLod(diffuse, uv, 0);
 	}
 	else
 	{
-		out_color = texture(diffuse, uv);
+		base_color = texture(diffuse, uv);
 	}
+	out_color = base_color * mesh_uniforms.base_color_factor;
 }

@@ -17,10 +17,11 @@ layout(std140, set = 0, binding = 0) uniform ubo_block
 layout(push_constant) uniform push_constants_block
 {
 	mat4 model;
-} object_uniforms;
+	vec4 base_color_factor;
+} mesh_uniforms;
 
 void main() {
 	uv_out = uv_in;
     gl_Position =
-		scene_uniforms.projection * scene_uniforms.view * object_uniforms.model * vec4(position, 1.0f);
+		scene_uniforms.projection * scene_uniforms.view * mesh_uniforms.model * vec4(position, 1.0f);
 }

@@ -40,33 +40,42 @@ void model::load_materials(const aiScene *scene, const char *path)
 	for (u32 material_idx = 0; material_idx < scene->mNumMaterials; ++material_idx)
 	{
 		const aiMaterial *assimp_material = scene->mMaterials[material_idx];
+		material &material = m_materials.emplace_back();
 
-		aiString texture_path = {};
-		if (AI_SUCCESS != assimp_material->GetTexture(aiTextureType_DIFFUSE, 0, &texture_path))
+		aiColor4D base_color_factor = {};
+		if (AI_SUCCESS == assimp_material->Get(AI_MATKEY_BASE_COLOR, base_color_factor))
 		{
-			/* glTF treats a missing base color texture as white. */
-			auto [it, inserted] = image_indices.try_emplace(nullptr, (u32)m_images.size());
-			if (inserted)
-			{
-				image &white = m_images.emplace_back();
-				white.m_data = { 255, 255, 255, 255 };
-				white.m_width = 1;
-				white.m_height = 1;
-			}
-			m_materials.push_back({ .m_base_color_image = it->second });
-			continue;
+			material.m_base_color_factor = { base_color_factor.r, base_color_factor.g, base_color_factor.b,
+				                             base_color_factor.a };
 		}
-		const aiTexture *texture = scene->GetEmbeddedTexture(texture_path.C_Str());
-		assert_if(nullptr == texture, "Texture %s of %s is not embedded", texture_path.C_Str(), path);
-		assert_if(texture->mHeight != 0, "Found raw texture data with Assimp, handling not implemented");
+
+		/* glTF treats a missing base color texture as white, which is stored under the nullptr key. */
+		const aiTexture *texture = nullptr;
+		aiString texture_path = {};
+		if (AI_SUCCESS == assimp_material->GetTexture(aiTextureType_DIFFUSE, 0, &texture_path))
+		{
+			texture = scene->GetEmbeddedTexture(texture_path.C_Str());
+			assert_if(nullptr == texture, "Texture %s of %s is not embedded", texture_path.C_Str(), path);
+			assert_if(texture->mHeight != 0, "Found raw texture data with Assimp, handling not implemented");
+		}
 
 		auto [it, inserted] = image_indices.try_emplace(texture, (u32)m_images.size());
 		if (inserted)
 		{
-			/* For compressed textures, mWidth is the size in bytes. */
-			m_images.emplace_back().load_from_memory(texture->pcData, texture->mWidth);
+			image &image = m_images.emplace_back();
+			if (nullptr != texture)
+			{
+				/* For compressed textures, mWidth is the size in bytes. */
+				image.load_from_memory(texture->pcData, texture->mWidth);
+			}
+			else
+			{
+				image.m_data = { 255, 255, 255, 255 };
+				image.m_width = 1;
+				image.m_height = 1;
+			}
 		}
-		m_materials.push_back({ .m_base_color_image = it->second });
+		material.m_base_color_image = it->second;
 	}
 }
 
