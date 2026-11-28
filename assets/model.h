@@ -7,6 +7,12 @@
 
 #include <utils/type.h>
 
+#include "image.h"
+
+struct aiNode;
+struct aiMesh;
+struct aiScene;
+
 struct vertex
 {
 	glm::vec3 position = {};
@@ -18,6 +24,12 @@ static_assert(sizeof(vertex) == 48, "Unexpected struct vertex size");
 
 namespace assets
 {
+
+struct material
+{
+	/* Index into model::m_images. */
+	u32 m_base_color_image = 0;
+};
 
 class mesh
 {
@@ -31,9 +43,8 @@ public:
 	std::vector<vertex> m_vertices = {};
 	std::vector<u32> m_indices = {};
 
-	std::vector<u8> m_texture = {};
-	int m_width = -1;
-	int m_height = -1;
+	/* Index into model::m_materials. */
+	u32 m_material = 0;
 	glm::mat4 m_transform = {};
 
 private:
@@ -51,8 +62,13 @@ public:
 	void load(const char *path);
 
 	std::vector<mesh> m_meshes;
+	std::vector<material> m_materials;
+	std::vector<image> m_images;
 
 private:
+	void load_materials(const aiScene *scene, const char *path);
+	void load_node(const aiScene *scene, const aiNode *node, const glm::mat4 &parent_transform);
+	void load_mesh(const aiMesh *assimp_mesh, const glm::mat4 &transform);
 };
 
 } /* namespace assets */

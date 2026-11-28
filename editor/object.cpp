@@ -86,14 +86,15 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 	m_index_count = indices.size();
 
 	/* Diffuse texture. */
+	const assets::material &material = m_model->m_materials[m_model->m_meshes[0].m_material];
+	const assets::image &base_color = m_model->m_images[material.m_base_color_image];
 	m_diffuse_texture.build(context, { .m_format = VK_FORMAT_R8G8B8A8_SRGB,
-	                                   .m_width = (u32)m_model->m_meshes[0].m_width,
-	                                   .m_height = (u32)m_model->m_meshes[0].m_height,
+	                                   .m_width = (u32)base_color.m_width,
+	                                   .m_height = (u32)base_color.m_height,
 	                                   .m_usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
 	                                              VK_IMAGE_USAGE_SAMPLED_BIT,
 	                                   .m_mipmapped = true });
-	m_diffuse_texture.m_image.fill(context, m_model->m_meshes[0].m_texture.data(),
-	                               m_model->m_meshes[0].m_texture.size());
+	m_diffuse_texture.m_image.fill(context, base_color.m_data.data(), base_color.m_data.size());
 	m_diffuse_texture.m_image.generate_mipmaps(context);
 
 	/* Pipeline. */
