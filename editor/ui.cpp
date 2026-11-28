@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 
 // clang-format off
 #pragma clang diagnostic push
@@ -19,6 +20,27 @@
 
 static constexpr ImGuiWindowFlags default_window_flags =
     ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize;
+
+void frame_time_history::add(clock::time_point now, float frame_time_ms)
+{
+	const u64 bucket = (u64)((now - m_start) / (duration / bucket_count));
+
+	/* Clear the buckets that passed without frames, at most all of them after a long stall. */
+	m_newest_bucket = std::max(m_newest_bucket, bucket >= bucket_count ? bucket - bucket_count : 0);
+	while (m_newest_bucket < bucket)
+	{
+		++m_newest_bucket;
+		m_max_frame_time_ms[m_newest_bucket % bucket_count] = 0.0f;
+	}
+
+	float &max_frame_time_ms = m_max_frame_time_ms[bucket % bucket_count];
+	max_frame_time_ms = std::max(max_frame_time_ms, frame_time_ms);
+}
+
+u32 frame_time_history::get_oldest_bucket() const
+{
+	return (u32)((m_newest_bucket + 1) % bucket_count);
+}
 
 ui::~ui()
 {
@@ -200,34 +222,29 @@ void ui::generate_debug()
 	ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
 	ImGui::Begin("Debug", nullptr, default_window_flags);
 	{
-		static bool first = true;
-		static auto last = std::chrono::steady_clock::now();
-		static std::vector<float> frame_times = {};
-
-		auto now = std::chrono::steady_clock::now();
-		float ms = std::chrono::duration<float, std::ratio<1, 1000>>(now - last).count();
-		last = now;
-
-		if (!first)
+		const frame_time_history::clock::time_point now = frame_time_history::clock::now();
+		if (m_last_frame_time.has_value())
 		{
-			frame_times.push_back(ms);
-			if (frame_times.size() > 100)
-			{
-				frame_times.erase(frame_times.begin());
-			}
-			auto [min, max] = std::minmax_element(frame_times.begin(), frame_times.end());
-			ImGui::PlotLines("##frame_time", frame_times.data(), frame_times.size(), 0, "Frame time", 0.0, 33.3,
-			                 ImVec2(ImGui::GetWindowWidth(), ImGui::GetWindowHeight() * 0.2f));
+			m_frame_time_ms = std::chrono::duration<float, std::milli>(now - *m_last_frame_time).count();
+			m_frame_time_history.add(now, m_frame_time_ms);
 		}
-		else
-		{
-			first = false;
-		}
+		m_last_frame_time = now;
+
+		const std::array<float, frame_time_history::bucket_count> &max_frame_times =
+		    m_frame_time_history.m_max_frame_time_ms;
+		const float max_frame_time = *std::max_element(max_frame_times.begin(), max_frame_times.end());
+		char overlay[32] = {};
+		snprintf(overlay, sizeof(overlay), "max %.2f ms", max_frame_time);
+		/* Headroom above the highest spike so it doesn't touch the top. */
+		const float scale_max = std::max(max_frame_time * 1.25f, 0.1f);
+		ImGui::PlotLines("##frame_time", max_frame_times.data(), (int)max_frame_times.size(),
+		                 (int)m_frame_time_history.get_oldest_bucket(), overlay, 0.0f, scale_max,
+		                 ImVec2(ImGui::GetWindowWidth(), ImGui::GetWindowHeight() * 0.2f));
 
 		float window_width = ImGui::GetWindowSize().x / 2.0f;
 		float ms_text_width = ImGui::CalcTextSize(" MS %.1f").x;
 		ImGui::SetCursorPosX((window_width - ms_text_width) * 0.5f);
-		ImGui::Text(" MS %.1f", ms);
+		ImGui::Text(" MS %.1f", m_frame_time_ms);
 
 		ImGui::SameLine(ImGui::GetWindowWidth() / 2.0f);
 		float fps_text_width = ImGui::CalcTextSize("FPS %.1f").x;
