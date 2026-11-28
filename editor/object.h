@@ -48,6 +48,7 @@ public:
 	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	vulkan::texture m_texture = {};
+	const vulkan::sampler *m_sampler = nullptr;
 	vulkan::pipeline m_pipeline = {};
 	object_uniforms m_uniforms = {};
 };
@@ -94,6 +95,7 @@ public:
 	std::vector<gpu_mesh> m_meshes = {};
 	/* Indexed like assets::model::m_images. */
 	std::vector<uref<vulkan::texture>> m_textures = {};
+	const vulkan::sampler *m_sampler = nullptr;
 	/* Owned by the scene. */
 	const mesh_pipelines *m_pipelines = nullptr;
 	/* Places the whole model in the world, on top of each mesh's own transform. */

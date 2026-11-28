@@ -184,10 +184,11 @@ void command_buffer::push_uniform_buffer(u32 binding, VkBuffer buffer, VkDeviceS
 	vkCmdPushDescriptorSet(m_handle, bind_point, m_pipeline->m_pipeline_layout.m_handle, 0, 1, &write);
 }
 
-void command_buffer::set_texture(u32 binding, const texture &texture, VkPipelineBindPoint bind_point)
+void command_buffer::set_texture(u32 binding, const texture &texture, const sampler &sampler,
+                                 VkPipelineBindPoint bind_point)
 {
 	VkDescriptorImageInfo image_info = {};
-	image_info.sampler = texture.m_sampler;
+	image_info.sampler = sampler.m_handle;
 	image_info.imageView = texture.m_image_view.m_handle;
 	image_info.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 

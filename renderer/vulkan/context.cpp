@@ -55,6 +55,7 @@ void context::build(u32 frames_in_flight)
 	/* Resource management initialization. */
 	m_resource_allocator.build(m_instance, m_device);
 	m_immediate_command_pool.build(m_device);
+	m_default_sampler.build(m_device);
 
 	m_frames = std::vector<frame>(frames_in_flight);
 	for (frame &frame : m_frames)

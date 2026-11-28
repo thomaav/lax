@@ -81,7 +81,7 @@ class texture
 {
 public:
 	texture() = default;
-	~texture();
+	~texture() = default;
 
 	texture(const texture &) = delete;
 	texture operator=(const texture &) = delete;
@@ -90,10 +90,24 @@ public:
 
 	image m_image = {};
 	image_view m_image_view = {};
-	VkSampler m_sampler = VK_NULL_HANDLE;
+};
+
+class sampler
+{
+public:
+	sampler() = default;
+	~sampler();
+
+	sampler(const sampler &) = delete;
+	sampler operator=(const sampler &) = delete;
+
+	/* Linear filtering across mip levels with repeat addressing, anisotropic when the device supports it. */
+	void build(device &device);
+
+	VkSampler m_handle = VK_NULL_HANDLE;
 
 private:
-	VkDevice m_device_handle = {};
+	VkDevice m_device_handle = VK_NULL_HANDLE;
 };
 
 } /* namespace vulkan */

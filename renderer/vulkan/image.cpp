@@ -215,23 +215,26 @@ void image_view::build(device &device, const image &image)
 	m_device_handle = device.m_logical.m_handle;
 }
 
-texture::~texture()
+void texture::build(context &context, const image_info &image_info)
 {
-	if (VK_NULL_HANDLE != m_sampler)
+	m_image.build(context.m_resource_allocator.m_allocator, image_info);
+	m_image_view.build(context.m_device, m_image);
+}
+
+sampler::~sampler()
+{
+	if (VK_NULL_HANDLE != m_handle)
 	{
-		vkDestroySampler(m_device_handle, m_sampler, nullptr);
+		vkDestroySampler(m_device_handle, m_handle, nullptr);
 	}
 }
 
-void texture::build(context &context, const image_info &image_info)
+void sampler::build(device &device)
 {
-	m_device_handle = context.m_device.m_logical.m_handle;
+	m_device_handle = device.m_logical.m_handle;
 
-	m_image.build(context.m_resource_allocator.m_allocator, image_info);
-	m_image_view.build(context.m_device, m_image);
-
-	const bool anisotropy = context.m_device.m_sampler_anisotropy;
-	const float max_anisotropy = std::min(16.0f, context.m_device.m_physical.m_properties.limits.maxSamplerAnisotropy);
+	const bool anisotropy = device.m_sampler_anisotropy;
+	const float max_anisotropy = std::min(16.0f, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
 	VkSamplerCreateInfo sampler_info = {
 		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,      //
 		.pNext = nullptr,                                    //
@@ -248,11 +251,11 @@ void texture::build(context &context, const image_info &image_info)
 		.compareEnable = VK_FALSE,                           //
 		.compareOp = VK_COMPARE_OP_ALWAYS,                   //
 		.minLod = 0.0f,                                      //
-		.maxLod = (float)m_image.m_mip_levels - 1.0f,        //
+		.maxLod = VK_LOD_CLAMP_NONE,                         //
 		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,     //
 		.unnormalizedCoordinates = VK_FALSE,                 //
 	};
-	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &sampler_info, nullptr, &m_sampler));
+	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &sampler_info, nullptr, &m_handle));
 }
 
 } /* namespace vulkan */

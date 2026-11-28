@@ -59,7 +59,7 @@ public:
 	{
 		set_uniform_data(binding, &data, sizeof(T), bind_point);
 	}
-	void set_texture(u32 binding, const texture &texture, VkPipelineBindPoint bind_point);
+	void set_texture(u32 binding, const texture &texture, const sampler &sampler, VkPipelineBindPoint bind_point);
 	void push_constants(const void *data, u32 size);
 	template <typename T> void push_constants(const T &data)
 	{

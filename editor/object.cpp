@@ -28,6 +28,7 @@ void skybox::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
 		}
 	}
 
+	m_sampler = &context.m_default_sampler;
 	m_texture.build(context, {
 	                             .m_format = VK_FORMAT_R8G8B8A8_SRGB,
 	                             .m_width = (u32)faces[0].m_width,
@@ -56,7 +57,7 @@ void skybox::draw(vulkan::command_buffer &command_buffer)
 {
 	command_buffer.bind_pipeline(m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 	command_buffer.push_constants(m_uniforms);
-	command_buffer.set_texture(1, m_texture, VK_PIPELINE_BIND_POINT_GRAPHICS);
+	command_buffer.set_texture(1, m_texture, *m_sampler, VK_PIPELINE_BIND_POINT_GRAPHICS);
 	vkCmdDraw(command_buffer.m_handle, 36, 1, /* firstVertex = */ 0, /* firstInstance = */ 0);
 }
 
@@ -94,6 +95,7 @@ void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits samp
 void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines)
 {
 	m_model = model;
+	m_sampler = &context.m_default_sampler;
 	m_pipelines = &pipelines;
 
 	/* Vertex and index buffers. */
@@ -174,7 +176,8 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 			constexpr VkDeviceSize offset = 0;
 			vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
 			vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
-			command_buffer.set_texture(1, *m_textures[material.m_base_color_image], VK_PIPELINE_BIND_POINT_GRAPHICS);
+			command_buffer.set_texture(1, *m_textures[material.m_base_color_image], *m_sampler,
+			                           VK_PIPELINE_BIND_POINT_GRAPHICS);
 			vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
 			                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
 			                 /* firstInstance = */ 0);

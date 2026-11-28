@@ -67,6 +67,7 @@ public:
 
 	/* For one-off submissions that block until completion, such as uploads. */
 	command_pool m_immediate_command_pool = {};
+	sampler m_default_sampler = {};
 
 private:
 	struct frame

@@ -288,6 +288,6 @@ void ui::update_viewport_texture(const vulkan::texture &viewport_texture)
 		                                  { ImGui_ImplVulkan_RemoveTexture(descriptor_set); });
 	}
 	m_viewport_image_view = viewport_texture.m_image_view.m_handle;
-	m_viewport_descriptor_set =
-	    ImGui_ImplVulkan_AddTexture(viewport_texture.m_sampler, m_viewport_image_view, VK_IMAGE_LAYOUT_GENERAL);
+	m_viewport_descriptor_set = ImGui_ImplVulkan_AddTexture(m_editor->m_context.m_default_sampler.m_handle,
+	                                                        m_viewport_image_view, VK_IMAGE_LAYOUT_GENERAL);
 }
