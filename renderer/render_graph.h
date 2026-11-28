@@ -8,6 +8,7 @@
 // clang-format on
 
 #include <functional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
@@ -23,6 +24,17 @@ class texture;
 class command_buffer;
 class context;
 }
+
+struct render_graph_string_hash
+{
+	using is_transparent = void;
+	size_t operator()(std::string_view string) const
+	{
+		return std::hash<std::string_view>{}(string);
+	}
+};
+template <typename T>
+using render_graph_map = std::unordered_map<std::string, T, render_graph_string_hash, std::equal_to<>>;
 
 class render_resource
 {
@@ -68,13 +80,13 @@ public:
 
 	render_texture_info m_info = {};
 	VkImageUsageFlags m_usage = {};
-	uref<vulkan::texture> m_texture = make_uref<vulkan::texture>();
+	uref<vulkan::texture> m_texture = {};
 };
 
 class render_pass
 {
 public:
-	render_pass(render_graph &rg);
+	render_pass(render_graph &rg, std::string_view name);
 	~render_pass() = default;
 
 	render_pass(render_pass &) = delete;
@@ -82,16 +94,18 @@ public:
 
 	void execute(vulkan::command_buffer &cmd_buf);
 
-	render_buffer &add_buffer(const std::string_view &name);
+	render_buffer &add_buffer(std::string_view name);
 
-	render_texture &add_color_texture(const std::string_view &name);
-	render_texture &add_color_texture(const std::string_view &name, const render_texture_info &info);
-	render_texture &add_depth_stencil_texture(const std::string_view &name, const render_texture_info &info);
-	render_texture &add_resolve_texture(const std::string_view &name, const render_texture_info &info);
-	render_texture &add_transfer_src_texture(const std::string_view &name);
-	render_texture &add_transfer_dst_texture(const std::string_view &name, const render_texture_info &info);
+	render_texture &add_color_texture(std::string_view name);
+	render_texture &add_color_texture(std::string_view name, const render_texture_info &info);
+	render_texture &add_depth_stencil_texture(std::string_view name, const render_texture_info &info);
+	render_texture &add_resolve_texture(std::string_view name, const render_texture_info &info);
+	render_texture &add_transfer_src_texture(std::string_view name);
+	render_texture &add_transfer_dst_texture(std::string_view name, const render_texture_info &info);
 
 	void set_execution(std::function<void(vulkan::command_buffer &)> f);
+
+	const std::string m_name;
 
 private:
 	/* Execution. */
@@ -99,10 +113,12 @@ private:
 	std::function<void(vulkan::command_buffer &)> m_execution_function;
 
 	/* Resources. */
-	std::vector<std::string_view> m_read_textures = {};
-	std::vector<std::string_view> m_written_textures = {};
+	std::vector<std::string> m_read_textures = {};
+	std::vector<std::string> m_written_textures = {};
 };
 
+/* Passes and resources are declared anew every frame, between reset() and compile(). The physical resources behind
+ * them persist across frames, and are only recreated when their declaration changes. */
 class render_graph
 {
 public:
@@ -117,20 +133,25 @@ public:
 	void execute(vulkan::command_buffer &cmd_buf);
 
 	/* Render pass API. */
-	render_pass &add_render_pass(const std::string_view &name);
+	render_pass &add_render_pass(std::string_view name);
 
 	/* Resource API. */
-	render_texture &get_render_texture(const std::string_view &name);
-	render_texture &get_render_texture(const std::string_view &name, const render_texture_info &info);
-	render_buffer &get_render_buffer(const std::string_view &name);
+	render_texture &get_render_texture(std::string_view name);
+	render_texture &get_render_texture(std::string_view name, const render_texture_info &info);
+	render_buffer &get_render_buffer(std::string_view name);
 
 private:
+	void release_textures(render_graph_map<uref<render_texture>> &render_textures);
+
 	vulkan::context &m_context;
 
-	/* Render passes. */
-	std::unordered_map<std::string_view, uref<render_pass>> m_render_passes = {};
+	/* Render passes, in declaration order. */
+	std::vector<uref<render_pass>> m_render_passes = {};
 
-	/* Resources. */
-	std::unordered_map<std::string_view, uref<render_buffer>> m_render_buffers = {};
-	std::unordered_map<std::string_view, uref<render_texture>> m_render_textures = {};
+	/* Resources declared this frame. */
+	render_graph_map<uref<render_buffer>> m_render_buffers = {};
+	render_graph_map<uref<render_texture>> m_render_textures = {};
+
+	/* Resources declared last frame, kept until compile() can reuse their physical resources. */
+	render_graph_map<uref<render_texture>> m_previous_render_textures = {};
 };

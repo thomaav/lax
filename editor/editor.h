@@ -1,5 +1,7 @@
 #pragma once
 
+#include <renderer/render_graph.h>
+
 #include "log.h"
 #include "scene.h"
 #include "settings.h"
@@ -25,6 +27,7 @@ public:
 	void draw();
 
 	vulkan::context m_context = {};
+	render_graph m_render_graph{ m_context };
 	settings m_settings = {};
 	scene m_scene = {};
 	ui m_ui = {};

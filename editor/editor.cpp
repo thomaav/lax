@@ -1,5 +1,4 @@
 #include <platform/input.h>
-#include <renderer/render_graph.h>
 
 #include "editor.h"
 
@@ -61,10 +60,9 @@ void editor::draw()
 	/* On resize. */
 	m_context.m_wsi.update_swapchain(m_context.m_device);
 
-	render_graph rg(m_context);
-	rg.reset();
+	m_render_graph.reset();
 	{
-		render_pass &rp1 = rg.add_render_pass("rp1");
+		render_pass &rp1 = m_render_graph.add_render_pass("rp1");
 		{
 			const bool msaa = m_settings.sample_count != VK_SAMPLE_COUNT_1_BIT;
 			const render_texture_info resolve_info = {
@@ -190,7 +188,7 @@ void editor::draw()
 			    });
 		}
 
-		render_pass &rp2 = rg.add_render_pass("rp2");
+		render_pass &rp2 = m_render_graph.add_render_pass("rp2");
 		{
 			render_texture &viewport_resolve = rp2.add_transfer_src_texture("viewport_resolve");
 			render_texture &editor_color =
@@ -233,7 +231,7 @@ void editor::draw()
 			    });
 		}
 
-		render_pass &rp3 = rg.add_render_pass("rp3");
+		render_pass &rp3 = m_render_graph.add_render_pass("rp3");
 		{
 			render_texture &editor_color = rp3.add_color_texture("editor_color");
 			rp3.set_execution(
@@ -287,7 +285,7 @@ void editor::draw()
 			    });
 		}
 	}
-	rg.compile();
-	rg.execute(m_context.get_command_buffer());
-	m_context.end_frame(*rg.get_render_texture("editor_color").m_texture);
+	m_render_graph.compile();
+	m_render_graph.execute(m_context.get_command_buffer());
+	m_context.end_frame(*m_render_graph.get_render_texture("editor_color").m_texture);
 }
