@@ -173,16 +173,10 @@ void ui::generate_console()
 	ImGui::End();
 }
 
-/* The checkbox toggles the light, clicking the name selects it. Disabled lights are dimmed. */
-static void generate_light_entry(entity e, const char *name, bool &enabled, std::optional<u64> &selected_entity)
+/* Clicking a light selects it, it is toggled in the properties. Disabled lights are dimmed. */
+static void generate_light_entry(entity e, const char *name, bool enabled, std::optional<u64> &selected_entity)
 {
-	ImGui::PushID((int)e);
-	ImGui::Checkbox("##enabled", &enabled);
-	ImGui::PopID();
-	ImGui::SameLine();
-
-	const bool was_enabled = enabled;
-	if (!was_enabled)
+	if (!enabled)
 	{
 		ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 	}
@@ -192,7 +186,7 @@ static void generate_light_entry(entity e, const char *name, bool &enabled, std:
 	{
 		selected_entity = e;
 	}
-	if (!was_enabled)
+	if (!enabled)
 	{
 		ImGui::PopStyleColor();
 	}
