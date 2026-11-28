@@ -81,6 +81,7 @@ public:
 	estorage<ambient_light> m_ambient_light_storage = {};
 	estorage<directional_light> m_directional_light_storage = {};
 	estorage<point_light> m_point_light_storage = {};
+	estorage<spot_light> m_spot_light_storage = {};
 
 	/* A single ground quad generated in the vertex shader. */
 	vulkan::pipeline m_grid_pipeline = {};

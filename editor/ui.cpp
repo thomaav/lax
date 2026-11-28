@@ -205,14 +205,13 @@ static void generate_light_properties(bool &enabled, glm::vec3 &color, float &in
 	ImGui::DragFloat("Intensity", &intensity, 0.05f, 0.0f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 }
 
-/* Edited as the angles the light comes from, elevation above the horizon and azimuth around it, which are easier to
- * reason about than the components of a vector. Elevation stops short of straight up or down, where the azimuth would
- * be lost. */
-static void generate_direction_properties(glm::vec3 &direction)
+/* Edited as elevation above the horizon and azimuth around it, which are easier to reason about than the components of
+ * a vector. Elevation stops short of straight up or down, where the azimuth would be lost. */
+static bool generate_direction_properties(glm::vec3 &direction)
 {
-	const glm::vec3 towards_light = -glm::normalize(direction);
-	float elevation = glm::degrees(std::asin(glm::clamp(towards_light.y, -1.0f, 1.0f)));
-	float azimuth = glm::degrees(std::atan2(towards_light.z, towards_light.x));
+	const glm::vec3 d = glm::normalize(direction);
+	float elevation = glm::degrees(std::asin(glm::clamp(d.y, -1.0f, 1.0f)));
+	float azimuth = glm::degrees(std::atan2(d.z, d.x));
 	bool changed =
 	    ImGui::DragFloat("Elevation", &elevation, 0.5f, -89.0f, 89.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
 	changed |= ImGui::DragFloat("Azimuth", &azimuth, 0.5f, -180.0f, 180.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
@@ -220,8 +219,9 @@ static void generate_direction_properties(glm::vec3 &direction)
 	{
 		const float e = glm::radians(elevation);
 		const float a = glm::radians(azimuth);
-		direction = -glm::vec3(std::cos(e) * std::cos(a), std::sin(e), std::cos(e) * std::sin(a));
+		direction = glm::vec3(std::cos(e) * std::cos(a), std::sin(e), std::cos(e) * std::sin(a));
 	}
+	return changed;
 }
 
 void ui::generate_scene()
@@ -254,6 +254,10 @@ void ui::generate_scene()
 			{
 				generate_light_entry(e, "Point light", light.m_enabled, m_selected_entity);
 			}
+			for (auto &[e, light] : m_editor->m_scene.m_spot_light_storage)
+			{
+				generate_light_entry(e, "Spot light", light.m_enabled, m_selected_entity);
+			}
 			ImGui::TreePop();
 		}
 	}
@@ -276,7 +280,12 @@ void ui::generate_properties()
 		{
 			directional_light &light = it->second;
 			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
-			generate_direction_properties(light.m_direction);
+			/* The sun is placed by where it shines from, its height in the sky. */
+			glm::vec3 towards_light = -light.m_direction;
+			if (generate_direction_properties(towards_light))
+			{
+				light.m_direction = -towards_light;
+			}
 		}
 		else if (auto it = scene.m_point_light_storage.find(e); it != scene.m_point_light_storage.end())
 		{
@@ -284,6 +293,18 @@ void ui::generate_properties()
 			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
 			ImGui::DragFloat3("Position", &light.m_position.x, 0.05f);
 			ImGui::DragFloat("Range", &light.m_range, 0.05f, 0.01f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+		}
+		else if (auto it = scene.m_spot_light_storage.find(e); it != scene.m_spot_light_storage.end())
+		{
+			spot_light &light = it->second;
+			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
+			ImGui::DragFloat3("Position", &light.m_position.x, 0.05f);
+			/* The spot is aimed by where it points. */
+			generate_direction_properties(light.m_direction);
+			ImGui::DragFloat("Range", &light.m_range, 0.05f, 0.01f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+			ImGui::SliderAngle("Outer angle", &light.m_outer_cone_angle, 0.0f, 90.0f);
+			ImGui::SliderAngle("Inner angle", &light.m_inner_cone_angle, 0.0f, glm::degrees(light.m_outer_cone_angle));
+			light.m_inner_cone_angle = std::min(light.m_inner_cone_angle, light.m_outer_cone_angle);
 		}
 	}
 	ImGui::End();
