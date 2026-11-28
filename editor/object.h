@@ -66,8 +66,15 @@ public:
 	void build(vulkan::context &context, VkSampleCountFlagBits sample_count);
 	void update(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
+	/* Alpha to coverage needs multiple samples. Without, masked fragments are discarded at the cutoff. */
+	const vulkan::pipeline &get_masked() const;
+
 	vulkan::pipeline m_opaque = {};
 	vulkan::pipeline m_masked = {};
+	vulkan::pipeline m_masked_alpha_to_coverage = {};
+
+private:
+	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
 };
 
 class static_mesh : public object

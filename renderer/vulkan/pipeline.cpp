@@ -226,6 +226,14 @@ void pipeline::set_blend_enable(VkBool32 blend_enable)
 	}
 }
 
+void pipeline::set_alpha_to_coverage(VkBool32 alpha_to_coverage)
+{
+	m_multisampling_info.alphaToCoverageEnable = alpha_to_coverage;
+	m_blend_attachment_state.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+	                                          VK_COLOR_COMPONENT_B_BIT |
+	                                          (alpha_to_coverage ? 0 : VK_COLOR_COMPONENT_A_BIT);
+}
+
 void pipeline::set_color_format(VkFormat format)
 {
 	m_color_format = format;

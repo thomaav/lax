@@ -21,11 +21,17 @@ layout(push_constant) uniform push_constants_block
 void main()
 {
 	vec4 base_color = texture(diffuse, uv) * mesh_uniforms.base_color_factor;
-#ifdef ALPHA_MASK
+#if defined(ALPHA_TO_COVERAGE)
+	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */
+	float alpha = (base_color.a - mesh_uniforms.alpha_cutoff) / max(fwidth(base_color.a), 0.0001) + 0.5;
+	out_color = vec4(base_color.rgb, clamp(alpha, 0.0, 1.0));
+#else
+#if defined(ALPHA_MASK)
 	if (base_color.a < mesh_uniforms.alpha_cutoff)
 	{
 		discard;
 	}
 #endif
 	out_color = vec4(base_color.rgb, 1.0);
+#endif
 }

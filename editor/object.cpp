@@ -75,21 +75,33 @@ void mesh_pipelines::build(vulkan::context &context, VkSampleCountFlagBits sampl
 	m_opaque.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
 	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
 	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic_mask.frag.spv");
-	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked })
+	m_masked_alpha_to_coverage.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT,
+	                                      "bin/assets/shaders/basic.vert.spv");
+	m_masked_alpha_to_coverage.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT,
+	                                      "bin/assets/shaders/basic_mask_a2c.frag.spv");
+	m_masked_alpha_to_coverage.set_alpha_to_coverage(VK_TRUE);
+	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked, &m_masked_alpha_to_coverage })
 	{
 		pipeline->set_dynamic_cull_mode();
 		pipeline->set_sample_count(sample_count);
 		pipeline->build(context.m_device);
 	}
+	m_sample_count = sample_count;
 }
 
 void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
-	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked })
+	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked, &m_masked_alpha_to_coverage })
 	{
 		pipeline->set_sample_count(sample_count);
 		pipeline->update(context);
 	}
+	m_sample_count = sample_count;
+}
+
+const vulkan::pipeline &mesh_pipelines::get_masked() const
+{
+	return m_sample_count != VK_SAMPLE_COUNT_1_BIT ? m_masked_alpha_to_coverage : m_masked;
 }
 
 void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines,
@@ -160,7 +172,7 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 				continue;
 			}
 
-			const vulkan::pipeline &pipeline = masked ? m_pipelines->m_masked : m_pipelines->m_opaque;
+			const vulkan::pipeline &pipeline = masked ? m_pipelines->get_masked() : m_pipelines->m_opaque;
 			if (&pipeline != bound_pipeline)
 			{
 				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);

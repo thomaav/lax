@@ -65,6 +65,8 @@ public:
 	/* The cull mode must then be set with command_buffer::set_cull_mode() after binding the pipeline. */
 	void set_dynamic_cull_mode();
 	void set_blend_enable(VkBool32 blend_enable);
+	/* Alpha only decides sample coverage, so it is not written. */
+	void set_alpha_to_coverage(VkBool32 alpha_to_coverage);
 	void set_color_format(VkFormat format);
 	void set_depth_format(VkFormat format);
 

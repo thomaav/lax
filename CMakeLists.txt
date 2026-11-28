@@ -102,6 +102,7 @@ endforeach()
 
 # Variants.
 add_shader(basic.frag basic_mask.frag ALPHA_MASK)
+add_shader(basic.frag basic_mask_a2c.frag ALPHA_MASK ALPHA_TO_COVERAGE)
 
 add_custom_target(shaders DEPENDS ${SHADER_OUTPUTS})
 
