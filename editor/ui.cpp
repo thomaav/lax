@@ -218,6 +218,7 @@ void ui::generate_settings()
 				break;
 			}
 		}
+		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
 	}
 	ImGui::End();
 }

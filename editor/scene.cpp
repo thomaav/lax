@@ -50,6 +50,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.projection = m_camera.m_projection;
 
 	/* Update materials. */
+	m_mesh_pipelines.m_alpha_to_coverage = settings.enable_alpha_to_coverage;
 	if (m_sample_count != settings.sample_count)
 	{
 		m_sample_count = settings.sample_count;

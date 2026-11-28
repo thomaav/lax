@@ -17,6 +17,7 @@ struct settings
 	bool enable_skybox;
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
+	bool enable_alpha_to_coverage;
 
 	VkFormat color_format;
 	VkFormat depth_format;

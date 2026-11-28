@@ -101,7 +101,7 @@ void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits samp
 
 const vulkan::pipeline &mesh_pipelines::get_masked() const
 {
-	return m_sample_count != VK_SAMPLE_COUNT_1_BIT ? m_masked_alpha_to_coverage : m_masked;
+	return m_alpha_to_coverage && m_sample_count != VK_SAMPLE_COUNT_1_BIT ? m_masked_alpha_to_coverage : m_masked;
 }
 
 void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines,

@@ -9,6 +9,7 @@ void editor::build_default_settings()
 	m_settings.enable_skybox = true;
 	m_settings.enable_grid = true;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
+	m_settings.enable_alpha_to_coverage = true;
 	m_settings.color_format = m_context.m_wsi.m_swapchain.m_format;
 	m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
 

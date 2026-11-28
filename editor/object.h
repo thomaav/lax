@@ -69,6 +69,8 @@ public:
 	/* Alpha to coverage needs multiple samples. Without, masked fragments are discarded at the cutoff. */
 	const vulkan::pipeline &get_masked() const;
 
+	bool m_alpha_to_coverage = true;
+
 	vulkan::pipeline m_opaque = {};
 	vulkan::pipeline m_masked = {};
 	vulkan::pipeline m_masked_alpha_to_coverage = {};
