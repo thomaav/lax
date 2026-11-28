@@ -233,8 +233,9 @@ void sampler::build(device &device, const sampler_info &info)
 {
 	m_device_handle = device.m_logical.m_handle;
 
-	const bool anisotropy = device.m_sampler_anisotropy;
-	const float max_anisotropy = std::min(16.0f, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
+	const float max_anisotropy =
+	    std::min(info.m_max_anisotropy, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
+	const bool anisotropy = device.m_sampler_anisotropy && max_anisotropy > 1.0f;
 	const VkSamplerCreateInfo create_info = {
 		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,         //
 		.pNext = nullptr,                                       //

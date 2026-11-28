@@ -98,6 +98,8 @@ struct sampler_info
 
 	/* Without mipmapping, only the base level is sampled. */
 	bool m_mipmapping = true;
+	/* 1 disables anisotropic filtering. Clamped to what the device supports. */
+	float m_max_anisotropy = 16.0f;
 };
 
 class sampler
@@ -109,7 +111,7 @@ public:
 	sampler(const sampler &) = delete;
 	sampler operator=(const sampler &) = delete;
 
-	/* Linear filtering with repeat addressing, anisotropic when the device supports it. */
+	/* Linear filtering with repeat addressing. */
 	void build(device &device, const sampler_info &info);
 	/* Rebuilds in place, destroying the old sampler once the GPU is done with it. */
 	void update(context &context, const sampler_info &info);

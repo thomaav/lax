@@ -2,7 +2,7 @@
 
 static vulkan::sampler_info get_mesh_sampler_info(const settings &settings)
 {
-	return { .m_mipmapping = settings.enable_mipmapping };
+	return { .m_mipmapping = settings.enable_mipmapping, .m_max_anisotropy = settings.max_anisotropy };
 }
 
 void scene::build(vulkan::context &context, const settings &settings)

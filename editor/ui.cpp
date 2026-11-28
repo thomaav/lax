@@ -195,10 +195,16 @@ void ui::generate_settings()
 {
 	static std::vector<const char *> sample_counts = { "1xMSAA", "4xMSAA" };
 	static int sample_count_selection = 1;
+	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
+	static int anisotropy_selection = 4;
 	ImGui::Begin("Settings", nullptr, default_window_flags);
 	{
 		ImGui::Checkbox("Skybox", &m_editor->m_settings.enable_skybox);
 		ImGui::Checkbox("Mipmapping", &m_editor->m_settings.enable_mipmapping);
+		if (ImGui::Combo("##AF", &anisotropy_selection, anisotropies.data(), anisotropies.size()))
+		{
+			m_editor->m_settings.max_anisotropy = (float)(1 << anisotropy_selection);
+		}
 		ImGui::Checkbox("Enable grid", &m_editor->m_settings.enable_grid);
 		if (ImGui::Combo("##MSAA", &sample_count_selection, sample_counts.data(), sample_counts.size()))
 		{

@@ -13,6 +13,7 @@ struct settings
 {
 	/* Set from the settings window. */
 	bool enable_mipmapping;
+	float max_anisotropy;
 	bool enable_skybox;
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
