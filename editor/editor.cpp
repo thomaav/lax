@@ -51,6 +51,9 @@ void editor::update()
 
 void editor::draw()
 {
+	/* On resize. */
+	m_context.m_wsi.update_swapchain(m_context.m_device);
+
 	render_graph rg(m_context);
 	rg.reset();
 	{
@@ -72,8 +75,8 @@ void editor::draw()
 			                                                    });
 			render_texture &viewport_resolve =
 			    rp1.add_resolve_texture("viewport_resolve", { .format = m_settings.color_format,
-			                                                  .width = m_settings.viewport_width,
-			                                                  .height = m_settings.viewport_height });
+				                                              .width = m_settings.viewport_width,
+				                                              .height = m_settings.viewport_height });
 			rp1.set_execution(
 			    [&](vulkan::command_buffer &cmd_buf)
 			    {
@@ -151,14 +154,14 @@ void editor::draw()
 						    cmd_buf.bind_pipeline(m_scene.m_grid.m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    constexpr VkDeviceSize offset = 0;
 						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_grid.m_vertex_buffer.m_handle,
-						                           &offset);
+							                       &offset);
 						    cmd_buf.set_uniform_buffer(0, m_scene.m_uniform_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, m_scene.m_grid.m_vertex_count, 1, 0, 0);
 
 						    /* Draw plane. */
 						    cmd_buf.bind_pipeline(m_scene.m_plane.m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_plane.m_vertex_buffer.m_handle,
-						                           &offset);
+							                       &offset);
 						    cmd_buf.set_uniform_buffer(0, m_scene.m_uniform_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, 6, 1, 0, 0);
 					    }
@@ -201,8 +204,8 @@ void editor::draw()
 				    copy_info.dstOffset = { (int)m_settings.viewport_x, (int)m_settings.viewport_y, 0 };
 				    copy_info.extent = { m_settings.viewport_width, m_settings.viewport_height, 1 };
 				    vkCmdCopyImage(cmd_buf.m_handle, viewport_resolve.m_texture->m_image.m_handle,
-				                   VK_IMAGE_LAYOUT_GENERAL, editor_color.m_texture->m_image.m_handle,
-				                   VK_IMAGE_LAYOUT_GENERAL, 1, &copy_info);
+					               VK_IMAGE_LAYOUT_GENERAL, editor_color.m_texture->m_image.m_handle,
+					               VK_IMAGE_LAYOUT_GENERAL, 1, &copy_info);
 
 				    // cmd_buf.transition_image_layout(m_framebuffer.m_color_texture->m_image,
 				    //                                 VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_PIPELINE_STAGE_2_TRANSFER_BIT,

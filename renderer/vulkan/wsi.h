@@ -29,6 +29,7 @@ public:
 
 	void build_surface(glfw_window &window, instance &instance);
 	void build_swapchain(device &device);
+	void update_swapchain(device &device);
 	void acquire_image(semaphore &semaphore, u32 *image_index);
 
 	struct

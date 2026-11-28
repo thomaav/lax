@@ -126,10 +126,20 @@ void wsi::build_swapchain(device &device)
 	create_info.presentMode = present_mode;
 	create_info.clipped = VK_TRUE;
 
-	create_info.oldSwapchain = VK_NULL_HANDLE;
+	VkSwapchainKHR old_swapchain = m_swapchain.m_handle;
+	create_info.oldSwapchain = old_swapchain;
 
 	VULKAN_ASSERT_SUCCESS(
 	    vkCreateSwapchainKHR(device.m_logical.m_handle, &create_info, nullptr, &m_swapchain.m_handle));
+
+	/* Release the previous swapchain when recreating. */
+	m_swapchain.m_image_views.clear();
+	m_swapchain.m_images.clear();
+	m_swapchain.m_vulkan_images.clear();
+	if (VK_NULL_HANDLE != old_swapchain)
+	{
+		vkDestroySwapchainKHR(device.m_logical.m_handle, old_swapchain, nullptr);
+	}
 
 	/* Initialize swapchain object. */
 	{
@@ -156,6 +166,26 @@ void wsi::build_swapchain(device &device)
 			m_swapchain.m_image_views.emplace_back(std::move(img_view));
 		}
 	}
+}
+
+void wsi::update_swapchain(device &device)
+{
+	/* The window size is not final at startup (e.g. on Wayland the compositor decides), and only the framebuffer
+	 * size tells us what the swapchain should be, so compare every frame. */
+	int width = 0;
+	int height = 0;
+	m_surface.m_window->get_framebuffer_size(width, height);
+	if (width <= 0 || height <= 0)
+	{
+		return;
+	}
+	if ((u32)width == m_swapchain.m_extent.width && (u32)height == m_swapchain.m_extent.height)
+	{
+		return;
+	}
+
+	device.wait();
+	build_swapchain(device);
 }
 
 void wsi::acquire_image(semaphore &semaphore, u32 *image_index)

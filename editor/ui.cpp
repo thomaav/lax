@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <chrono>
 
 // clang-format off
@@ -240,8 +241,13 @@ void ui::generate_viewport()
 {
 	ImGuiDockNode *central_node =
 	    ImGui::DockContextFindNodeByID(ImGui::GetCurrentContext(), get_dockspace_id())->CentralNode;
-	m_editor->m_settings.viewport_x = central_node->Pos.x;
-	m_editor->m_settings.viewport_y = central_node->Pos.y;
-	m_editor->m_settings.viewport_width = central_node->Size.x;
-	m_editor->m_settings.viewport_height = central_node->Size.y;
+	/* ImGui works in window coordinates, the viewport is copied into the swapchain-sized framebuffer in pixels. */
+	const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+	const VkExtent2D extent = m_editor->m_context.m_wsi.m_swapchain.m_extent;
+	const u32 x = std::min((u32)(central_node->Pos.x * scale.x), extent.width - 1);
+	const u32 y = std::min((u32)(central_node->Pos.y * scale.y), extent.height - 1);
+	m_editor->m_settings.viewport_x = x;
+	m_editor->m_settings.viewport_y = y;
+	m_editor->m_settings.viewport_width = std::clamp((u32)(central_node->Size.x * scale.x), 1u, extent.width - x);
+	m_editor->m_settings.viewport_height = std::clamp((u32)(central_node->Size.y * scale.y), 1u, extent.height - y);
 }

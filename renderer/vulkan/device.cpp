@@ -175,8 +175,13 @@ void device::create_logical_device()
 	device_create_info.ppEnabledExtensionNames = m_extensions.data();
 
 	/* Core features required by the renderer, all mandatory in Vulkan 1.3. */
+	VkPhysicalDeviceVulkan12Features vulkan12_features = {};
+	vulkan12_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+	vulkan12_features.bufferDeviceAddress = VK_TRUE;
+
 	VkPhysicalDeviceVulkan13Features vulkan13_features = {};
 	vulkan13_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+	vulkan13_features.pNext = &vulkan12_features;
 	vulkan13_features.synchronization2 = VK_TRUE;
 	vulkan13_features.dynamicRendering = VK_TRUE;
 	device_create_info.pNext = &vulkan13_features;
