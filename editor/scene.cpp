@@ -14,7 +14,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_camera.build(camera_position, camera_target);
 
 	/* Static mesh objects. */
-	m_mesh_pipelines.build(context, settings.sample_count);
+	m_mesh_pipelines.build(context, settings.hdr_color_format, settings.sample_count);
 	m_mesh_sampler_info = get_mesh_sampler_info(settings);
 	m_mesh_sampler.build(context.m_device, m_mesh_sampler_info);
 	ref<assets::model> sponza = make_ref<assets::model>();
@@ -26,7 +26,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	/* Skybox object. */
 	entity skybox_e = create_entity();
 	m_skybox_storage[skybox_e] = make_ref<skybox>();
-	m_skybox_storage[skybox_e]->build(context, settings.sample_count);
+	m_skybox_storage[skybox_e]->build(context, settings.hdr_color_format, settings.sample_count);
 	m_default_pipeline = &m_skybox_storage[skybox_e]->m_pipeline;
 
 	/* Lights. A faint blue sky ambient, a warm sun shining in through the open roof, and a torch-like point light
@@ -47,6 +47,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	/* Grid. */
 	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/grid.vert.spv");
 	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/grid.frag.spv");
+	m_grid_pipeline.set_color_format(settings.hdr_color_format);
 	m_grid_pipeline.set_sample_count(settings.sample_count);
 	m_grid_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
 	m_grid_pipeline.set_blend_enable(VK_TRUE);

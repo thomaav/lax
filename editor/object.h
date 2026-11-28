@@ -43,7 +43,7 @@ public:
 	skybox(const skybox &) = delete;
 	skybox operator=(const skybox &) = delete;
 
-	void build(vulkan::context &context, VkSampleCountFlagBits sample_count);
+	void build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count);
 	void draw(vulkan::command_buffer &command_buffer) override;
 	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
@@ -63,7 +63,7 @@ public:
 	mesh_pipelines(const mesh_pipelines &) = delete;
 	mesh_pipelines operator=(const mesh_pipelines &) = delete;
 
-	void build(vulkan::context &context, VkSampleCountFlagBits sample_count);
+	void build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count);
 	void update(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	/* Alpha to coverage needs multiple samples. Without, masked fragments are discarded at the cutoff. */

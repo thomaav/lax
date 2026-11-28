@@ -10,6 +10,7 @@ void editor::build_default_settings()
 	m_settings.enable_grid = true;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
+	m_settings.hdr_color_format = VK_FORMAT_R16G16B16A16_SFLOAT;
 	m_settings.color_format = m_context.m_wsi.m_swapchain.m_format;
 	m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
 
@@ -35,6 +36,15 @@ void editor::build()
 
 	build_default_settings();
 	m_scene.build(m_context, m_settings);
+
+	m_tonemap_pipeline.add_shader(m_context.m_device, VK_SHADER_STAGE_VERTEX_BIT,
+	                              "bin/assets/shaders/fullscreen.vert.spv");
+	m_tonemap_pipeline.add_shader(m_context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT,
+	                              "bin/assets/shaders/tonemap.frag.spv");
+	m_tonemap_pipeline.set_color_format(m_settings.color_format);
+	m_tonemap_pipeline.set_depth_format(VK_FORMAT_UNDEFINED);
+	m_tonemap_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
+	m_tonemap_pipeline.build(m_context.m_device);
 }
 
 void editor::update()
@@ -54,7 +64,7 @@ void editor::draw()
 		{
 			const bool msaa = m_settings.sample_count != VK_SAMPLE_COUNT_1_BIT;
 			const render_texture_info resolve_info = {
-				.format = m_settings.color_format,
+				.format = m_settings.hdr_color_format,
 				.width = m_settings.viewport_width,
 				.height = m_settings.viewport_height,
 			};
@@ -62,17 +72,17 @@ void editor::draw()
 			render_texture *viewport_resolve = nullptr;
 			if (msaa)
 			{
-				viewport_color = &rp1.add_color_texture("viewport_color", {
-				                                                              .format = m_settings.color_format,
-				                                                              .width = m_settings.viewport_width,
-				                                                              .height = m_settings.viewport_height,
-				                                                              .sample_count = m_settings.sample_count,
-				                                                          });
-				viewport_resolve = &rp1.add_resolve_texture("viewport_resolve", resolve_info);
+				viewport_color = &rp1.add_color_texture("hdr_color", {
+				                                                         .format = m_settings.hdr_color_format,
+				                                                         .width = m_settings.viewport_width,
+				                                                         .height = m_settings.viewport_height,
+				                                                         .sample_count = m_settings.sample_count,
+				                                                     });
+				viewport_resolve = &rp1.add_resolve_texture("hdr_resolve", resolve_info);
 			}
 			else
 			{
-				viewport_color = &rp1.add_color_texture("viewport_resolve", resolve_info);
+				viewport_color = &rp1.add_color_texture("hdr_resolve", resolve_info);
 			}
 			render_texture &viewport_depth =
 			    rp1.add_depth_stencil_texture("viewport_depth", {
@@ -159,6 +169,60 @@ void editor::draw()
 						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, 6, 1, 0, 0);
 					    }
+				    }
+				    vkCmdEndRendering(cmd_buf.m_handle);
+			    });
+		}
+
+		render_pass &tonemap = m_render_graph.add_render_pass("tonemap");
+		{
+			render_texture &hdr_resolve = tonemap.add_sampled_texture("hdr_resolve");
+			render_texture &viewport_resolve =
+			    tonemap.add_color_texture("viewport_resolve", {
+			                                                      .format = m_settings.color_format,
+			                                                      .width = m_settings.viewport_width,
+			                                                      .height = m_settings.viewport_height,
+			                                                  });
+			tonemap.set_execution(
+			    [&, extent = VkExtent2D{ m_settings.viewport_width, m_settings.viewport_height }](
+			        vulkan::command_buffer &cmd_buf)
+			    {
+				    VkViewport viewport = { 0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f };
+				    VkRect2D scissor = { { 0, 0 }, extent };
+				    vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
+				    vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
+
+				    /* Every pixel is written, so the previous contents need not be loaded or cleared. */
+				    const VkRenderingAttachmentInfo color_attachment = {
+					    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,           //
+					    .pNext = nullptr,                                               //
+					    .imageView = viewport_resolve.m_texture->m_image_view.m_handle, //
+					    .imageLayout = VK_IMAGE_LAYOUT_GENERAL,                         //
+					    .resolveMode = VK_RESOLVE_MODE_NONE,                            //
+					    .resolveImageView = VK_NULL_HANDLE,                             //
+					    .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,                //
+					    .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,                      //
+					    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,                        //
+					    .clearValue = {},                                               //
+				    };
+				    const VkRenderingInfo rendering_info = {
+					    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO, //
+					    .pNext = nullptr,                          //
+					    .flags = 0,                                //
+					    .renderArea = { { 0, 0 }, extent },        //
+					    .layerCount = 1,                           //
+					    .viewMask = 0,                             //
+					    .colorAttachmentCount = 1,                 //
+					    .pColorAttachments = &color_attachment,    //
+					    .pDepthAttachment = nullptr,               //
+					    .pStencilAttachment = nullptr,             //
+				    };
+				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
+				    {
+					    cmd_buf.bind_pipeline(m_tonemap_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    cmd_buf.set_texture(0, *hdr_resolve.m_texture, m_context.m_default_sampler,
+					                        VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    vkCmdDraw(cmd_buf.m_handle, 3, 1, 0, 0);
 				    }
 				    vkCmdEndRendering(cmd_buf.m_handle);
 			    });

@@ -8,7 +8,7 @@
 #include "log.h"
 #include "object.h"
 
-void skybox::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
+void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
 {
 	static constexpr const char *face_paths[6] = {
 		"bin/assets/images/skybox/right.jpg", "bin/assets/images/skybox/left.jpg",
@@ -46,6 +46,7 @@ void skybox::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/skybox.vert.spv");
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/skybox.frag.spv");
+	m_pipeline.set_color_format(color_format);
 	m_pipeline.set_sample_count(sample_count);
 	m_pipeline.build(context.m_device);
 
@@ -67,7 +68,7 @@ void skybox::update_material(vulkan::context &context, VkSampleCountFlagBits sam
 	m_pipeline.update(context);
 }
 
-void mesh_pipelines::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
+void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
 {
 	/* Masked materials get their own fragment shader, since a shader that can discard prevents some early depth test
 	 * optimizations even for fragments it keeps. */
@@ -83,6 +84,7 @@ void mesh_pipelines::build(vulkan::context &context, VkSampleCountFlagBits sampl
 	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked, &m_masked_alpha_to_coverage })
 	{
 		pipeline->set_dynamic_cull_mode();
+		pipeline->set_color_format(color_format);
 		pipeline->set_sample_count(sample_count);
 		pipeline->build(context.m_device);
 	}

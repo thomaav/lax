@@ -24,6 +24,8 @@ public:
 	render_graph m_render_graph{ m_context };
 	settings m_settings = {};
 	scene m_scene = {};
+	/* Tone maps the lit scene for display, see draw(). */
+	vulkan::pipeline m_tonemap_pipeline = {};
 	ui m_ui = {};
 	console_logger m_logger = {};
 

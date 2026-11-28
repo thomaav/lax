@@ -19,6 +19,8 @@ struct settings
 	VkSampleCountFlagBits sample_count;
 	bool enable_alpha_to_coverage;
 
+	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
+	VkFormat hdr_color_format;
 	VkFormat color_format;
 	VkFormat depth_format;
 
