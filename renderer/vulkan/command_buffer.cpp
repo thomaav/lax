@@ -146,6 +146,11 @@ void command_buffer::bind_pipeline(const pipeline &pipeline, VkPipelineBindPoint
 	vkCmdBindPipeline(m_handle, bind_point, pipeline.m_handle);
 }
 
+void command_buffer::set_cull_mode(VkCullModeFlags cull_mode)
+{
+	vkCmdSetCullMode(m_handle, cull_mode);
+}
+
 void command_buffer::set_uniform_buffer(u32 binding, const buffer &buffer, VkPipelineBindPoint bind_point)
 {
 	push_uniform_buffer(binding, buffer.m_handle, 0, VK_WHOLE_SIZE, bind_point);

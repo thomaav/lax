@@ -115,24 +115,16 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 
 	/* Pipelines. Masked materials get their own fragment shader, since a shader that can discard prevents some
 	 * early depth test optimizations even for fragments it keeps. */
-	ref<vulkan::shader_module> vertex_shader = make_ref<vulkan::shader_module>();
-	vertex_shader->build(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
-	ref<vulkan::shader_module> fragment_shaders[2] = { make_ref<vulkan::shader_module>(),
-		                                               make_ref<vulkan::shader_module>() };
-	fragment_shaders[0]->build(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
-	fragment_shaders[1]->build(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT,
-	                           "bin/assets/shaders/basic_masked.frag.spv");
+	const char *fragment_shaders[2] = { "bin/assets/shaders/basic.frag.spv",
+		                                "bin/assets/shaders/basic_masked.frag.spv" };
 	for (u32 masked = 0; masked < 2; ++masked)
 	{
-		for (u32 double_sided = 0; double_sided < 2; ++double_sided)
-		{
-			vulkan::pipeline &pipeline = m_pipelines[masked][double_sided];
-			pipeline.add_shader(vertex_shader);
-			pipeline.add_shader(fragment_shaders[masked]);
-			pipeline.set_cull_mode(double_sided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT);
-			pipeline.set_sample_count(sample_count);
-			pipeline.build(context.m_device);
-		}
+		vulkan::pipeline &pipeline = m_pipelines[masked];
+		pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
+		pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, fragment_shaders[masked]);
+		pipeline.set_dynamic_cull_mode();
+		pipeline.set_sample_count(sample_count);
+		pipeline.build(context.m_device);
 	}
 }
 
@@ -153,12 +145,13 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 				continue;
 			}
 
-			const vulkan::pipeline &pipeline = m_pipelines[masked][material.m_double_sided];
+			const vulkan::pipeline &pipeline = m_pipelines[masked];
 			if (&pipeline != bound_pipeline)
 			{
 				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 				bound_pipeline = &pipeline;
 			}
+			command_buffer.set_cull_mode(material.m_double_sided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT);
 
 			const mesh_uniforms uniforms = {
 				.model = m_uniforms.model * mesh.m_transform,
@@ -179,13 +172,10 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 
 void static_mesh::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
-	for (auto &pipelines : m_pipelines)
+	for (vulkan::pipeline &pipeline : m_pipelines)
 	{
-		for (vulkan::pipeline &pipeline : pipelines)
-		{
-			pipeline.set_sample_count(sample_count);
-			pipeline.update(context);
-		}
+		pipeline.set_sample_count(sample_count);
+		pipeline.update(context);
 	}
 }
 

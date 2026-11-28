@@ -78,8 +78,8 @@ public:
 	std::vector<gpu_mesh> m_meshes = {};
 	/* Indexed like assets::model::m_images. */
 	std::vector<uref<vulkan::texture>> m_textures = {};
-	/* Indexed by [masked][double sided]. */
-	vulkan::pipeline m_pipelines[2][2];
+	/* Indexed by [masked]. Cull mode is dynamic, set per material. */
+	vulkan::pipeline m_pipelines[2];
 	/* Places the whole model in the world, on top of each mesh's own transform. */
 	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
 };

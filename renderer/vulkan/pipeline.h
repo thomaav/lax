@@ -62,6 +62,8 @@ public:
 	void set_sample_count(VkSampleCountFlagBits sample_count);
 	void set_topology(VkPrimitiveTopology topology);
 	void set_cull_mode(VkCullModeFlags cull_mode);
+	/* The cull mode must then be set with command_buffer::set_cull_mode() after binding the pipeline. */
+	void set_dynamic_cull_mode();
 	void set_blend_enable(VkBool32 blend_enable);
 	void set_color_format(VkFormat format);
 	void set_depth_format(VkFormat format);
