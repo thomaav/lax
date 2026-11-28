@@ -152,18 +152,8 @@ void editor::draw()
 					    }
 					    if (m_settings.enable_grid)
 					    {
-						    /* Draw grid. */
-						    cmd_buf.bind_pipeline(m_scene.m_grid.m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-						    constexpr VkDeviceSize offset = 0;
-						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_grid.m_vertex_buffer.m_handle,
-						                           &offset);
-						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
-						    vkCmdDraw(cmd_buf.m_handle, m_scene.m_grid.m_vertex_count, 1, 0, 0);
-
-						    /* Draw plane. */
-						    cmd_buf.bind_pipeline(m_scene.m_plane.m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_plane.m_vertex_buffer.m_handle,
-						                           &offset);
+						    /* Last, since it's blended. */
+						    cmd_buf.bind_pipeline(m_scene.m_grid_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, 6, 1, 0, 0);
 					    }

@@ -31,39 +31,12 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_default_pipeline = &m_skybox_storage[skybox_e]->m_pipeline;
 
 	/* Grid. */
-	ref<assets::model> grid_model = make_ref<assets::model>();
-	grid_model->generate_grid();
-
-	const std::vector<vertex> &grid_vertices = grid_model->m_meshes[0].m_vertices;
-	const VkDeviceSize grid_vertices_size = sizeof(grid_vertices[0]) * grid_vertices.size();
-	m_grid.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
-	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, grid_vertices_size, vulkan::buffer_memory::gpu_only);
-	m_grid.m_vertex_buffer.upload(context, grid_vertices.data(), grid_vertices_size);
-	m_grid.m_vertex_count = grid_vertices.size();
-
-	m_grid.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/grid.vert.spv");
-	m_grid.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/grid.frag.spv");
-	m_grid.m_pipeline.set_sample_count(settings.sample_count);
-	m_grid.m_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
-	m_grid.m_pipeline.build(context.m_device);
-
-	/* Plane. */
-	ref<assets::model> plane_model = make_ref<assets::model>();
-	plane_model->generate_plane();
-
-	const std::vector<vertex> &plane_vertices = plane_model->m_meshes[0].m_vertices;
-	const VkDeviceSize plane_vertices_size = sizeof(plane_vertices[0]) * plane_vertices.size();
-	m_plane.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
-	    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, plane_vertices_size, vulkan::buffer_memory::gpu_only);
-	m_plane.m_vertex_buffer.upload(context, plane_vertices.data(), plane_vertices_size);
-	m_plane.m_vertex_count = plane_vertices.size();
-
-	m_plane.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/plane.vert.spv");
-	m_plane.m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/plane.frag.spv");
-	m_plane.m_pipeline.set_sample_count(settings.sample_count);
-	m_plane.m_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
-	m_plane.m_pipeline.set_blend_enable(VK_TRUE);
-	m_plane.m_pipeline.build(context.m_device);
+	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/grid.vert.spv");
+	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/grid.frag.spv");
+	m_grid_pipeline.set_sample_count(settings.sample_count);
+	m_grid_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
+	m_grid_pipeline.set_blend_enable(VK_TRUE);
+	m_grid_pipeline.build(context.m_device);
 
 	m_sample_count = settings.sample_count;
 }
@@ -91,10 +64,8 @@ void scene::update(vulkan::context &context, const settings &settings)
 		{
 			skybox->update_material(context, settings.sample_count);
 		}
-		m_grid.m_pipeline.set_sample_count(settings.sample_count);
-		m_grid.m_pipeline.update(context);
-		m_plane.m_pipeline.set_sample_count(settings.sample_count);
-		m_plane.m_pipeline.update(context);
+		m_grid_pipeline.set_sample_count(settings.sample_count);
+		m_grid_pipeline.update(context);
 	}
 }
 

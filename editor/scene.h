@@ -45,19 +45,8 @@ public:
 	estorage<ref<static_mesh>> m_static_mesh_storage = {};
 	estorage<ref<skybox>> m_skybox_storage = {};
 
-	struct
-	{
-		u32 m_vertex_count = 0;
-		vulkan::pipeline m_pipeline = {};
-		vulkan::buffer m_vertex_buffer = {};
-	} m_grid;
-
-	struct
-	{
-		u32 m_vertex_count = 6;
-		vulkan::pipeline m_pipeline = {};
-		vulkan::buffer m_vertex_buffer = {};
-	} m_plane;
+	/* A single ground quad generated in the vertex shader. */
+	vulkan::pipeline m_grid_pipeline = {};
 
 private:
 	entity m_entity = 0;
