@@ -31,10 +31,10 @@ void scene::build(vulkan::context &context, const settings &settings)
 
 	/* Lights. A faint blue sky ambient, a warm sun shining in through the open roof, a torch-like point light in the
 	 * middle of the courtyard, and a cool spot light shining down on the floor in front of the camera. */
-	m_ambient_light_storage[create_entity()] = { .m_color = glm::vec3(0.6f, 0.7f, 1.0f), .m_intensity = 0.2f };
+	m_ambient_light_storage[create_entity()] = { .m_color = glm::vec3(0.6f, 0.7f, 1.0f), .m_intensity = 0.5f };
 	m_directional_light_storage[create_entity()] = {
 		.m_color = glm::vec3(1.0f, 0.95f, 0.85f),
-		.m_intensity = 2.0f,
+		.m_intensity = 3.0f,
 		.m_direction = glm::normalize(glm::vec3(0.3f, -1.0f, 0.2f)),
 	};
 	m_point_light_storage[create_entity()] = {
