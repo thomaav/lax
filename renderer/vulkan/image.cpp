@@ -33,29 +33,9 @@ static VkImageAspectFlags get_aspect_from_format(VkFormat format)
 	return VK_IMAGE_ASPECT_NONE;
 }
 
-static VkImageTiling get_tiling_from_format(VkFormat format)
-{
-	switch (format)
-	{
-	case VK_FORMAT_D16_UNORM:
-	case VK_FORMAT_X8_D24_UNORM_PACK32:
-	case VK_FORMAT_D32_SFLOAT:
-	case VK_FORMAT_S8_UINT:
-		return VK_IMAGE_TILING_OPTIMAL;
-	case VK_FORMAT_D16_UNORM_S8_UINT:
-	case VK_FORMAT_D24_UNORM_S8_UINT:
-	case VK_FORMAT_D32_SFLOAT_S8_UINT:
-		assert_if(true, "Only split depth/stencil supported");
-	default:
-		return VK_IMAGE_TILING_OPTIMAL;
-	}
-
-	return VK_IMAGE_TILING_MAX_ENUM;
-}
-
 image::~image()
 {
-	if (VK_NULL_HANDLE != m_handle && !m_external_image)
+	if (VK_NULL_HANDLE != m_handle && !m_external)
 	{
 		vmaDestroyImage(m_allocator, m_handle, m_allocation);
 	}
@@ -79,7 +59,7 @@ void image::build(VmaAllocator allocator, const image_info &image_info)
 		.mipLevels = m_mip_levels,                                                                   //
 		.arrayLayers = m_info.m_layers,                                                              //
 		.samples = m_info.m_sample_count,                                                            //
-		.tiling = get_tiling_from_format(m_info.m_format),                                           //
+		.tiling = VK_IMAGE_TILING_OPTIMAL,                                                           //
 		.usage = m_info.m_usage,                                                                     //
 		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,                                                    //
 		.queueFamilyIndexCount = 0,                                                                  //
@@ -95,7 +75,7 @@ void image::build(VmaAllocator allocator, const image_info &image_info)
 
 void image::build_external(VkImage handle, VkFormat format, u32 width, u32 height)
 {
-	m_external_image = true;
+	m_external = true;
 	m_handle = handle;
 	m_info.m_format = format;
 	m_info.m_width = width;
@@ -249,27 +229,26 @@ void texture::build(context &context, const image_info &image_info)
 	m_image.build(context.m_resource_allocator.m_allocator, image_info);
 	m_image_view.build(context.m_device, m_image);
 
-	/* (TODO, thoave01): A little prettier. */
 	VkSamplerCreateInfo sampler_info = {
-		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,    //
-		.pNext = nullptr,                                  //
-		.flags = 0,                                        //
-		.magFilter = VK_FILTER_LINEAR,                     //
-		.minFilter = VK_FILTER_LINEAR,                     //
-		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,       //
-		/* (TODO, thoave01): CLAMP_TO_EDGE for cubemap. */ //
-		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,    //
-		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,    //
-		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,    //
-		.mipLodBias = 0.0f,                                //
-		.anisotropyEnable = VK_FALSE,                      // /* (TODO, thoave01): Anisotropy. */
-		.maxAnisotropy = 0.0f,                             //
-		.compareEnable = VK_FALSE,                         //
-		.compareOp = VK_COMPARE_OP_ALWAYS,                 //
-		.minLod = 0.0f,                                    //
-		.maxLod = (float)m_image.m_mip_levels - 1.0f,      //
-		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,   //
-		.unnormalizedCoordinates = VK_FALSE,               //
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, //
+		.pNext = nullptr,                               //
+		.flags = 0,                                     //
+		.magFilter = VK_FILTER_LINEAR,                  //
+		.minFilter = VK_FILTER_LINEAR,                  //
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,    //
+		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
+		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
+		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT, //
+		.mipLodBias = 0.0f,                             //
+		.anisotropyEnable = VK_FALSE,
+		/* (TODO, thoave01): Anisotropy. */              //
+		.maxAnisotropy = 0.0f,                           //
+		.compareEnable = VK_FALSE,                       //
+		.compareOp = VK_COMPARE_OP_ALWAYS,               //
+		.minLod = 0.0f,                                  //
+		.maxLod = (float)m_image.m_mip_levels - 1.0f,    //
+		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK, //
+		.unnormalizedCoordinates = VK_FALSE,             //
 	};
 	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &sampler_info, nullptr, &m_sampler));
 }

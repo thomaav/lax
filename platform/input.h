@@ -10,11 +10,7 @@
 class input
 {
 public:
-	input() = default;
-	~input();
-
-	input(const input &) = delete;
-	input operator=(const input &) = delete;
+	input() = delete;
 
 	static void register_window(GLFWwindow *window);
 

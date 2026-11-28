@@ -1,5 +1,3 @@
-#include <cassert>
-
 #include <utils/util.h>
 
 #include "window.h"
@@ -28,7 +26,6 @@ glfw_window::~glfw_window()
 
 void glfw_window::init()
 {
-
 	glfwInit();
 
 	glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);

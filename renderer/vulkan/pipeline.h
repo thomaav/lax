@@ -1,6 +1,5 @@
 #pragma once
 
-#include <map>
 #include <unordered_map>
 #include <vector>
 
@@ -11,6 +10,7 @@
 
 #include <utils/util.h>
 
+#include "descriptor_set.h"
 #include "device.h"
 #include "shader.h"
 
@@ -31,6 +31,10 @@ public:
 	void add_shader(const shader_module &shader);
 	void build(device &device);
 
+	/* Resources are visible to all stages, so layouts with the same resources are compatible and descriptors or push
+	 * constants set for one pipeline stay bound when another is bound. */
+	static constexpr VkShaderStageFlags resource_stages = VK_SHADER_STAGE_ALL;
+
 	VkPipelineLayout m_handle = {};
 	u32 m_push_constants_size = 0;
 
@@ -39,8 +43,6 @@ private:
 	std::vector<shader_resource_binding> m_resource_bindings = {};
 	descriptor_set_layout m_dset_layout = {};
 };
-
-/* (TODO, thoave01): public no_copy_no_move inheritance. */
 
 class pipeline
 {

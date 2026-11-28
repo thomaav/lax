@@ -8,7 +8,7 @@
 #include "log.h"
 #include "object.h"
 
-void skybox::build(vulkan::context &context)
+void skybox::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
 	static constexpr const char *face_paths[6] = {
 		"bin/assets/images/skybox/right.jpg", "bin/assets/images/skybox/left.jpg",
@@ -45,6 +45,7 @@ void skybox::build(vulkan::context &context)
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/skybox.vert.spv");
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/skybox.frag.spv");
+	m_pipeline.set_sample_count(sample_count);
 	m_pipeline.build(context.m_device);
 
 	/* Uniforms. */
@@ -53,12 +54,8 @@ void skybox::build(vulkan::context &context)
 
 void skybox::draw(vulkan::command_buffer &command_buffer)
 {
-	/* (TODO, thoave01): Fix stage flags. */
-	vkCmdPushConstants(command_buffer.m_handle, m_pipeline.m_pipeline_layout.m_handle,
-	                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, /* offset = */ 0,
-	                   m_pipeline.m_pipeline_layout.m_push_constants_size, &m_uniforms);
-
 	command_buffer.bind_pipeline(m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+	command_buffer.push_constants(m_uniforms);
 	command_buffer.set_texture(1, m_texture, VK_PIPELINE_BIND_POINT_GRAPHICS);
 	vkCmdDraw(command_buffer.m_handle, 36, 1, /* firstVertex = */ 0, /* firstInstance = */ 0);
 }
@@ -69,7 +66,7 @@ void skybox::update_material(vulkan::context &context, VkSampleCountFlagBits sam
 	m_pipeline.update(context);
 }
 
-void static_mesh::build(vulkan::context &context, ref<assets::model> model)
+void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSampleCountFlagBits sample_count)
 {
 	m_model = model;
 
@@ -102,6 +99,7 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model)
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
+	m_pipeline.set_sample_count(sample_count);
 	m_pipeline.build(context.m_device);
 
 	/* Uniforms. */
@@ -110,12 +108,8 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model)
 
 void static_mesh::draw(vulkan::command_buffer &command_buffer)
 {
-	/* (TODO, thoave01): Fix stage flags. */
-	vkCmdPushConstants(command_buffer.m_handle, m_pipeline.m_pipeline_layout.m_handle,
-	                   VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, /* offset = */ 0,
-	                   m_pipeline.m_pipeline_layout.m_push_constants_size, &m_uniforms);
-
 	command_buffer.bind_pipeline(m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+	command_buffer.push_constants(m_uniforms);
 	constexpr VkDeviceSize offset = 0;
 	vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &m_vertex_buffer.m_handle, &offset);
 	vkCmdBindIndexBuffer(command_buffer.m_handle, m_index_buffer.m_handle, 0, VK_INDEX_TYPE_UINT32);
@@ -136,9 +130,6 @@ void camera::build(glm::vec3 position, glm::vec3 target)
 	m_position = position;
 	m_forward = glm::normalize(target - position);
 
-	/* (TODO, thoave01): Pitch up/down glitches camera over 90 degrees. */
-	const glm::vec3 world_up = glm::vec3(0.0f, 1.0f, 0.0f);
-	const glm::vec3 right = glm::normalize(glm::cross(m_forward, world_up));
 	m_up = glm::vec3(0.0f, 1.0f, 0.0f);
 	m_yaw = glm::degrees(atan2(m_forward.z, m_forward.x));
 	m_pitch = glm::degrees(asin(m_forward.y));
@@ -175,7 +166,7 @@ void camera::update(float aspect_ratio)
 	if (right_mouse_pressed)
 	{
 		m_yaw += (mouse_x - last_mouse_x) * m_sensitivity * delta_frame;
-		m_pitch += std::clamp((last_mouse_y - mouse_y) * m_sensitivity * delta_frame, -89.0, 89.0);
+		m_pitch = std::clamp(m_pitch + (float)((last_mouse_y - mouse_y) * m_sensitivity * delta_frame), -89.0f, 89.0f);
 		m_forward.x = cos(glm::radians(m_yaw)) * cos(glm::radians(m_pitch));
 		m_forward.y = sin(glm::radians(m_pitch));
 		m_forward.z = sin(glm::radians(m_yaw)) * cos(glm::radians(m_pitch));
@@ -208,8 +199,4 @@ void camera::update(float aspect_ratio)
 
 	m_view = glm::lookAt(m_position, m_position + m_forward, m_up);
 	m_projection = glm::perspectiveRH_ZO(m_fov, m_aspect_ratio, m_near, m_far);
-}
-
-void camera::draw(vulkan::command_buffer &command_buffer)
-{
 }

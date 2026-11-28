@@ -1,19 +1,4 @@
-#include <chrono>
-
 #include "scene.h"
-
-entity create_entity()
-{
-	static entity e = 0;
-	return e++;
-}
-
-void node::add_child(const ref<object> &child)
-{
-	node child_node = {};
-	child_node.m_object = child;
-	m_children.push_back(child_node);
-}
 
 void scene::build(vulkan::context &context, const settings &settings)
 {
@@ -30,7 +15,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 		for (int y = -1; y <= 1; ++y)
 		{
 			ref<static_mesh> new_static_mesh = make_ref<static_mesh>();
-			new_static_mesh->build(context, model);
+			new_static_mesh->build(context, model, settings.sample_count);
 			new_static_mesh->m_uniforms.model =
 			    glm::translate(new_static_mesh->m_uniforms.model, glm::vec3((float)x * 2.0f, 0.0f, (float)y * 2.0f));
 
@@ -42,7 +27,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	/* Skybox object. */
 	entity skybox_e = create_entity();
 	m_skybox_storage[skybox_e] = make_ref<skybox>();
-	m_skybox_storage[skybox_e]->build(context);
+	m_skybox_storage[skybox_e]->build(context, settings.sample_count);
 	m_default_pipeline = &m_skybox_storage[skybox_e]->m_pipeline;
 
 	/* Grid. */
@@ -80,15 +65,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_plane.m_pipeline.set_blend_enable(VK_TRUE);
 	m_plane.m_pipeline.build(context.m_device);
 
-	/* (TODO, thoave01): Updates based on settings, should be part of initialization. */
-	for (auto &[e, static_mesh] : m_static_mesh_storage)
-	{
-		static_mesh->update_material(context, settings.sample_count);
-	}
-	for (auto &[e, skybox] : m_skybox_storage)
-	{
-		skybox->update_material(context, settings.sample_count);
-	}
+	m_sample_count = settings.sample_count;
 }
 
 void scene::update(vulkan::context &context, const settings &settings)
@@ -102,10 +79,9 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.enable_mipmapping = settings.enable_mipmapping;
 
 	/* Update materials. */
-	static u32 prev_sample_count = VK_SAMPLE_COUNT_1_BIT;
-	if (prev_sample_count != settings.sample_count)
+	if (m_sample_count != settings.sample_count)
 	{
-		prev_sample_count = settings.sample_count;
+		m_sample_count = settings.sample_count;
 
 		for (auto &[e, static_mesh] : m_static_mesh_storage)
 		{

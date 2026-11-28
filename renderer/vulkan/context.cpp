@@ -42,8 +42,6 @@ void context::build(u32 frames_in_flight)
 	/* Initialize loading. */
 	VULKAN_ASSERT_SUCCESS(volkInitialize());
 
-	m_device.add_extension(VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME);
-
 	/* Instance initialization. */
 	m_window.init();
 	m_instance.build(m_window);

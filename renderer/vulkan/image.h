@@ -28,7 +28,6 @@ struct image_info
 	u32 m_layers = 1;
 	bool m_mipmapped = false;
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
-	VkImage m_external_image = VK_NULL_HANDLE;
 };
 
 class image
@@ -48,15 +47,14 @@ public:
 	void generate_mipmaps(context &context);
 	VkImageSubresourceRange get_subresource_range() const;
 
-	VkImage m_handle;
-	image_info m_info;
-	u32 m_mip_levels;
+	VkImage m_handle = VK_NULL_HANDLE;
+	image_info m_info = {};
+	u32 m_mip_levels = 1;
 	bool m_initialized = false;
 
-	/* (TODO, thoave01): Fix external. */
-	bool m_external_image = false;
-
 private:
+	/* External images, such as swapchain images, are owned by someone else. */
+	bool m_external = false;
 	VmaAllocator m_allocator = VK_NULL_HANDLE;
 	VmaAllocation m_allocation = VK_NULL_HANDLE;
 };
@@ -90,7 +88,6 @@ public:
 
 	void build(context &context, const image_info &image_info);
 
-	/* (TODO, thoave01): Should not be a ptr. */
 	image m_image = {};
 	image_view m_image_view = {};
 	VkSampler m_sampler = VK_NULL_HANDLE;

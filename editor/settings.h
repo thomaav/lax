@@ -11,15 +11,16 @@
 
 struct settings
 {
-	/* Can be set by editor. */
+	/* Set from the settings window. */
 	bool enable_mipmapping;
 	bool enable_skybox;
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
+
 	VkFormat color_format;
 	VkFormat depth_format;
 
-	/* Should not be set by the editor. */
+	/* Set from the viewport window's size. */
 	u32 viewport_width;
 	u32 viewport_height;
 };

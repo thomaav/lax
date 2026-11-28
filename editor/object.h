@@ -1,9 +1,11 @@
 #pragma once
 
+// clang-format off
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#pragma clang diagnostic pop
 // clang-format on
 
 #include <assets/image.h>
@@ -33,15 +35,13 @@ public:
 	skybox(const skybox &) = delete;
 	skybox operator=(const skybox &) = delete;
 
-	void build(vulkan::context &context);
+	void build(vulkan::context &context, VkSampleCountFlagBits sample_count);
 	void draw(vulkan::command_buffer &command_buffer) override;
 	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	vulkan::texture m_texture = {};
 	vulkan::pipeline m_pipeline = {};
 	object_uniforms m_uniforms = {};
-
-private:
 };
 
 class static_mesh : public object
@@ -53,7 +53,7 @@ public:
 	static_mesh(const static_mesh &) = delete;
 	static_mesh operator=(const static_mesh &) = delete;
 
-	void build(vulkan::context &context, ref<assets::model> model);
+	void build(vulkan::context &context, ref<assets::model> model, VkSampleCountFlagBits sample_count);
 	void draw(vulkan::command_buffer &command_buffer) override;
 	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
@@ -64,11 +64,9 @@ public:
 	vulkan::texture m_diffuse_texture = {};
 	vulkan::pipeline m_pipeline = {};
 	object_uniforms m_uniforms = {};
-
-private:
 };
 
-class camera : public object
+class camera
 {
 public:
 	camera() = default;
@@ -79,9 +77,7 @@ public:
 
 	void build(glm::vec3 position, glm::vec3 target);
 	void update(float aspect_ratio);
-	void draw(vulkan::command_buffer &command_buffer) override;
 
-	/* Needed by rendering. */
 	glm::mat4 m_view;
 	glm::mat4 m_projection;
 

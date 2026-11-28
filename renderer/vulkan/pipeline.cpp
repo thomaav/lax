@@ -19,20 +19,16 @@ pipeline_layout::~pipeline_layout()
 
 void pipeline_layout::add_shader(const shader_module &shader)
 {
-	/* Resource layout. */
 	for (const shader_resource_binding &shader_binding : shader.m_resource_bindings)
 	{
-		if (std::any_of(m_resource_bindings.begin(), m_resource_bindings.end(),
-		                [shader_binding](const shader_resource_binding &b)
-		                { return b.binding == shader_binding.binding; }))
+		if (std::none_of(m_resource_bindings.begin(), m_resource_bindings.end(),
+		                 [&shader_binding](const shader_resource_binding &b)
+		                 { return b.binding == shader_binding.binding; }))
 		{
-			/* Don't allow duplicate bindings. */
-			continue;
+			m_resource_bindings.push_back(shader_binding);
 		}
-		m_resource_bindings.push_back(shader_binding);
 	}
 
-	/* Push constants. */
 	m_push_constants_size = std::max(m_push_constants_size, shader.m_push_constants_size);
 }
 
@@ -41,12 +37,12 @@ void pipeline_layout::build(device &device)
 	for (const shader_resource_binding &binding : m_resource_bindings)
 	{
 		assert_if(binding.set != 0, "Only descriptor set index 0 is supported");
-		m_dset_layout.add_binding(binding.binding, binding.type);
+		m_dset_layout.add_binding(binding.binding, binding.type, resource_stages);
 	}
 	m_dset_layout.build(device);
 
 	VkPushConstantRange push_constants = {};
-	push_constants.stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT;
+	push_constants.stageFlags = resource_stages;
 	push_constants.offset = 0;
 	push_constants.size = m_push_constants_size;
 
@@ -242,7 +238,6 @@ void pipeline::set_depth_format(VkFormat format)
 
 void pipeline::finalize()
 {
-	/* Build the final pipeline. */
 	VkGraphicsPipelineCreateInfo pipeline_info = {};
 	pipeline_info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
 	pipeline_info.pNext = &m_rendering_info;
@@ -261,7 +256,8 @@ void pipeline::finalize()
 	pipeline_info.subpass = 0;
 	pipeline_info.basePipelineHandle = VK_NULL_HANDLE;
 	pipeline_info.basePipelineIndex = -1;
-	vkCreateGraphicsPipelines(m_device_handle, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &m_handle);
+	VULKAN_ASSERT_SUCCESS(
+	    vkCreateGraphicsPipelines(m_device_handle, VK_NULL_HANDLE, 1, &pipeline_info, nullptr, &m_handle));
 }
 
 void pipeline::build(device &device)

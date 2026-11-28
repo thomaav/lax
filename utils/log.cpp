@@ -6,70 +6,47 @@
 
 loggerp *logger::m_logger = nullptr;
 
+static void log_message(loggerp *logger, const char *prefix, const char *format, va_list args)
+{
+	const std::string prefixed_format = std::string(prefix) + format;
+	char buffer[1024];
+	vsnprintf(buffer, sizeof(buffer), prefixed_format.c_str(), args);
+
+	if (nullptr != logger)
+	{
+		logger->log(buffer);
+	}
+	else
+	{
+		printf("%s\n", buffer);
+	}
+}
+
 void logger::register_logger(loggerp *logger)
 {
 	m_logger = logger;
 }
 
-void logger::info(const char *str, ...)
+void logger::info(const char *format, ...)
 {
-	std::string info_str = std::string("[INFO]: ") + std::string(str);
-	char buffer[1024];
-	va_list arglist;
-	{
-		va_start(arglist, str);
-		vsnprintf(buffer, sizeof(buffer), info_str.data(), arglist);
-		va_end(arglist);
-	}
-
-	if (nullptr != m_logger)
-	{
-		logger::m_logger->log(buffer);
-	}
-	else
-	{
-		printf("%s\n", buffer);
-	}
+	va_list args;
+	va_start(args, format);
+	log_message(m_logger, "[INFO]: ", format, args);
+	va_end(args);
 }
 
-void logger::warn(const char *str, ...)
+void logger::warn(const char *format, ...)
 {
-	std::string info_str = std::string("[WARNING]: ") + std::string(str);
-	char buffer[1024];
-	va_list arglist;
-	{
-		va_start(arglist, str);
-		vsnprintf(buffer, sizeof(buffer), info_str.data(), arglist);
-		va_end(arglist);
-	}
-
-	if (nullptr != m_logger)
-	{
-		logger::m_logger->log(buffer);
-	}
-	else
-	{
-		printf("%s\n", buffer);
-	}
+	va_list args;
+	va_start(args, format);
+	log_message(m_logger, "[WARNING]: ", format, args);
+	va_end(args);
 }
 
-void logger::error(const char *str, ...)
+void logger::error(const char *format, ...)
 {
-	std::string info_str = std::string("[ERROR]: ") + std::string(str);
-	char buffer[1024];
-	va_list arglist;
-	{
-		va_start(arglist, str);
-		vsnprintf(buffer, sizeof(buffer), info_str.data(), arglist);
-		va_end(arglist);
-	}
-
-	if (nullptr != m_logger)
-	{
-		logger::m_logger->log(buffer);
-	}
-	else
-	{
-		printf("%s\n", buffer);
-	}
+	va_list args;
+	va_start(args, format);
+	log_message(m_logger, "[ERROR]: ", format, args);
+	va_end(args);
 }

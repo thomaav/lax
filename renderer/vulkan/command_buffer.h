@@ -43,7 +43,6 @@ public:
 
 	void build(device &device, command_pool &command_pool);
 	void set_uniform_allocator(linear_allocator &allocator);
-	void reset();
 	void begin();
 	void end();
 	void memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
@@ -60,6 +59,11 @@ public:
 		set_uniform_data(binding, &data, sizeof(T), bind_point);
 	}
 	void set_texture(u32 binding, const texture &texture, VkPipelineBindPoint bind_point);
+	void push_constants(const void *data, u32 size);
+	template <typename T> void push_constants(const T &data)
+	{
+		push_constants(&data, sizeof(T));
+	}
 
 	VkCommandBuffer m_handle = {};
 

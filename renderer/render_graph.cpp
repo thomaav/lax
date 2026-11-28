@@ -81,7 +81,7 @@ render_texture &render_pass::add_transfer_dst_texture(std::string_view name, con
 	m_written_textures.emplace_back(name);
 
 	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	rt.m_usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+	rt.m_usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 	return rt;
 }
 

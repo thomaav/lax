@@ -18,8 +18,8 @@ void command_pool::build(device &device)
 {
 	VkCommandPoolCreateInfo pool_info = {};
 	pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-	pool_info.queueFamilyIndex = *device.m_physical.m_queue_family.m_all;
-	pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT | VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+	pool_info.queueFamilyIndex = device.m_physical.m_queue_family;
+	pool_info.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
 
 	VULKAN_ASSERT_SUCCESS(vkCreateCommandPool(device.m_logical.m_handle, &pool_info, nullptr, &m_handle));
 
@@ -59,14 +59,6 @@ void command_buffer::build(device &device, command_pool &command_pool)
 void command_buffer::set_uniform_allocator(linear_allocator &allocator)
 {
 	m_uniform_allocator = &allocator;
-}
-
-void command_buffer::reset()
-{
-	if (VK_NULL_HANDLE != m_handle)
-	{
-		vkResetCommandBuffer(m_handle, 0);
-	}
 }
 
 void command_buffer::begin()
@@ -184,7 +176,7 @@ void command_buffer::push_uniform_buffer(u32 binding, VkBuffer buffer, VkDeviceS
 	write.descriptorCount = 1;
 	write.descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 	write.pBufferInfo = &buffer_info;
-	vkCmdPushDescriptorSetKHR(m_handle, bind_point, m_pipeline->m_pipeline_layout.m_handle, 0, 1, &write);
+	vkCmdPushDescriptorSet(m_handle, bind_point, m_pipeline->m_pipeline_layout.m_handle, 0, 1, &write);
 }
 
 void command_buffer::set_texture(u32 binding, const texture &texture, VkPipelineBindPoint bind_point)
@@ -203,7 +195,14 @@ void command_buffer::set_texture(u32 binding, const texture &texture, VkPipeline
 	write.descriptorCount = 1;
 	write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 	write.pImageInfo = &image_info;
-	vkCmdPushDescriptorSetKHR(m_handle, bind_point, m_pipeline->m_pipeline_layout.m_handle, 0, 1, &write);
+	vkCmdPushDescriptorSet(m_handle, bind_point, m_pipeline->m_pipeline_layout.m_handle, 0, 1, &write);
+}
+
+void command_buffer::push_constants(const void *data, u32 size)
+{
+	const pipeline_layout &layout = m_pipeline->m_pipeline_layout;
+	assert_if(size > layout.m_push_constants_size, "Push constants exceed the pipeline layout's range");
+	vkCmdPushConstants(m_handle, layout.m_handle, pipeline_layout::resource_stages, 0, size, data);
 }
 
 } /* namespace vulkan */

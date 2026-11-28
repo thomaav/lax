@@ -1,6 +1,6 @@
 #pragma once
 
-#include <vector>
+#include <unordered_map>
 
 #include <assets/image.h>
 #include <assets/model.h>
@@ -15,23 +15,6 @@
 
 using entity = u64;
 template <typename T> using estorage = std::unordered_map<entity, T>;
-
-class node
-{
-public:
-	node() = default;
-	~node() = default;
-
-	node(const node &) = default;
-	node operator=(const node &) = delete;
-
-	void add_child(const ref<object> &child);
-
-	ref<object> m_object = {};
-	std::vector<node> m_children = {};
-
-private:
-};
 
 struct scene_uniforms
 {
@@ -78,4 +61,5 @@ public:
 
 private:
 	entity m_entity = 0;
+	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
 };

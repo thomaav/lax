@@ -21,7 +21,7 @@ public:
 	descriptor_set_layout(const descriptor_set_layout &) = delete;
 	descriptor_set_layout operator=(const descriptor_set_layout &) = delete;
 
-	void add_binding(u32 binding, VkDescriptorType type);
+	void add_binding(u32 binding, VkDescriptorType type, VkShaderStageFlags stages);
 	void build(device &device);
 
 	VkDescriptorSetLayout m_handle = {};
@@ -29,23 +29,6 @@ public:
 private:
 	VkDevice m_device_handle = {};
 	std::vector<VkDescriptorSetLayoutBinding> m_bindings = {};
-};
-
-class descriptor_set
-{
-public:
-	descriptor_set() = default;
-	~descriptor_set();
-
-	descriptor_set(const descriptor_set &) = delete;
-	descriptor_set operator=(const descriptor_set &) = delete;
-
-	void build(device &device);
-
-	VkDescriptorSet m_handle = {};
-
-private:
-	VkDevice m_device_handle = {};
 };
 
 } /* namespace vulkan */

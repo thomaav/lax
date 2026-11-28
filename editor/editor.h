@@ -7,12 +7,6 @@
 #include "settings.h"
 #include "ui.h"
 
-namespace vulkan
-{
-class command_buffer;
-class texture;
-}
-
 class editor
 {
 public:

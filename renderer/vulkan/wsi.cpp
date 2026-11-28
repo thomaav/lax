@@ -33,7 +33,7 @@ void wsi::build_surface(glfw_window &window, instance &instance)
 
 void wsi::build_swapchain(device &device)
 {
-	/* Create swapchain. */
+	/* Query surface support. */
 	VkSurfaceCapabilitiesKHR capabilities;
 	vkGetPhysicalDeviceSurfaceCapabilitiesKHR(device.m_physical.m_handle, m_surface.handle, &capabilities);
 
@@ -50,7 +50,7 @@ void wsi::build_swapchain(device &device)
 	vkGetPhysicalDeviceSurfacePresentModesKHR(device.m_physical.m_handle, m_surface.handle, &present_mode_count,
 	                                          available_present_modes.data());
 
-	assert_if(available_formats.empty() || available_present_modes.empty(), "No suitable swapchain formats");
+	assert_if(available_formats.empty(), "No suitable swapchain formats");
 	assert_if(available_present_modes.empty(), "No suitable swapchain present modes");
 
 	/* Choose swapchain surface format. */
@@ -114,7 +114,7 @@ void wsi::build_swapchain(device &device)
 	create_info.imageColorSpace = surface_format.colorSpace;
 	create_info.imageExtent = extent;
 	create_info.imageArrayLayers = 1;
-	create_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+	create_info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 
 	create_info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
 	create_info.queueFamilyIndexCount = 0;
@@ -136,40 +136,32 @@ void wsi::build_swapchain(device &device)
 	m_swapchain.m_present_semaphores.clear();
 	m_swapchain.m_image_views.clear();
 	m_swapchain.m_images.clear();
-	m_swapchain.m_vulkan_images.clear();
 	if (VK_NULL_HANDLE != old_swapchain)
 	{
 		vkDestroySwapchainKHR(device.m_logical.m_handle, old_swapchain, nullptr);
 	}
 
-	/* Initialize swapchain object. */
+	m_swapchain.m_device = &device;
+	m_swapchain.m_format = surface_format.format;
+	m_swapchain.m_extent = extent;
+
+	vkGetSwapchainImagesKHR(device.m_logical.m_handle, m_swapchain.m_handle, &image_count, nullptr);
+	std::vector<VkImage> images(image_count);
+	vkGetSwapchainImagesKHR(device.m_logical.m_handle, m_swapchain.m_handle, &image_count, images.data());
+	for (VkImage handle : images)
 	{
-		m_swapchain.m_device = &device;
-		m_swapchain.m_format = surface_format.format;
-		m_swapchain.m_extent = extent;
+		ref<image> swapchain_image = make_ref<image>();
+		swapchain_image->build_external(handle, m_swapchain.m_format, extent.width, extent.height);
 
-		/* Initialize images. */
-		vkGetSwapchainImagesKHR(m_swapchain.m_device->m_logical.m_handle, m_swapchain.m_handle, &image_count, nullptr);
-		m_swapchain.m_vulkan_images.resize(image_count);
-		vkGetSwapchainImagesKHR(m_swapchain.m_device->m_logical.m_handle, m_swapchain.m_handle, &image_count,
-		                        m_swapchain.m_vulkan_images.data());
+		ref<image_view> swapchain_image_view = make_ref<image_view>();
+		swapchain_image_view->build(device, *swapchain_image);
 
-		/* Initalize image views. */
-		for (size_t i = 0; i < m_swapchain.m_vulkan_images.size(); i++)
-		{
-			ref<image> img = make_ref<image>();
-			img->build_external(m_swapchain.m_vulkan_images[i], m_swapchain.m_format, m_swapchain.m_extent.width,
-			                    m_swapchain.m_extent.height);
-			m_swapchain.m_images.push_back(img);
+		uref<semaphore> present_semaphore = make_uref<semaphore>();
+		present_semaphore->build(device);
 
-			std::unique_ptr<image_view> img_view = std::make_unique<image_view>();
-			img_view->build(*m_swapchain.m_device, *m_swapchain.m_images[i]);
-			m_swapchain.m_image_views.emplace_back(std::move(img_view));
-
-			uref<semaphore> present_semaphore = make_uref<semaphore>();
-			present_semaphore->build(*m_swapchain.m_device);
-			m_swapchain.m_present_semaphores.emplace_back(std::move(present_semaphore));
-		}
+		m_swapchain.m_images.push_back(std::move(swapchain_image));
+		m_swapchain.m_image_views.push_back(std::move(swapchain_image_view));
+		m_swapchain.m_present_semaphores.push_back(std::move(present_semaphore));
 	}
 }
 

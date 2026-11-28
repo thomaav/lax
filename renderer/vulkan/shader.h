@@ -1,11 +1,12 @@
 #pragma once
 
+#include <vector>
+
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #include <third_party/volk/volk.h>
 #pragma clang diagnostic pop
 
-#include "descriptor_set.h"
 #include "device.h"
 
 namespace vulkan
@@ -42,23 +43,6 @@ private:
 	void reflect(std::vector<u32> &binary);
 
 	device *m_device = nullptr;
-};
-
-class shader_object
-{
-public:
-	shader_object() = default;
-	~shader_object();
-
-	shader_object(const shader_object &) = delete;
-	shader_object operator=(const shader_object &) = delete;
-
-	void build(device &device, VkShaderStageFlagBits stage, const char *filename);
-
-	VkShaderEXT m_handle;
-
-private:
-	VkDevice m_device_handle = {};
 };
 
 } /* namespace vulkan */

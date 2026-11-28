@@ -1,6 +1,6 @@
 #pragma once
 
-#include <optional>
+#include <vector>
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -27,13 +27,8 @@ public:
 	{
 		VkPhysicalDevice m_handle = {};
 		VkPhysicalDeviceProperties m_properties = {};
-		struct
-		{
-			std::optional<u32> m_graphics = {}; /* unused */
-			std::optional<u32> m_compute = {};  /* unused */
-			std::optional<u32> m_transfer = {}; /* unused */
-			std::optional<u32> m_all = {};
-		} m_queue_family = {};
+		/* Supports graphics, compute, transfer and presentation. */
+		u32 m_queue_family = 0;
 	} m_physical = {};
 
 	struct
@@ -44,12 +39,11 @@ public:
 	bool m_unified_image_layouts = false;
 
 	void add_extension(const char *extension);
-	void log_info();
 	void build(instance &instance, VkSurfaceKHR surface);
 	void wait();
 
 private:
-	void find_physical_device(instance &instance, VkSurfaceKHR surface, bool must_be_discrete);
+	void find_physical_device(instance &instance, VkSurfaceKHR surface);
 	void create_logical_device();
 
 	std::vector<const char *> m_extensions = {};

@@ -1,12 +1,7 @@
-#include <renderer/sandbox.h>
-
 #include "editor.h"
 
-int main(int argc, char *argv[])
+int main()
 {
-	UNUSED(argc);
-	UNUSED(argv);
-
 	editor editor = {};
 	editor.build();
 

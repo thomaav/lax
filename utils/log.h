@@ -10,13 +10,11 @@ public:
 class logger
 {
 public:
-	friend class loggerp;
-
 	static void register_logger(loggerp *logger);
 
-	static void info(const char *str, ...);
-	static void warn(const char *str, ...);
-	static void error(const char *str, ...);
+	static void info(const char *format, ...);
+	static void warn(const char *format, ...);
+	static void error(const char *format, ...);
 
 private:
 	static loggerp *m_logger;

@@ -4,27 +4,15 @@
 
 void editor::build_default_settings()
 {
-	/* No dependencies. */
 	m_settings.enable_mipmapping = true;
 	m_settings.enable_skybox = true;
 	m_settings.enable_grid = true;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
+	m_settings.color_format = m_context.m_wsi.m_swapchain.m_format;
+	m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
 
 	m_settings.viewport_width = 800;
 	m_settings.viewport_height = 600;
-
-	/* Dependencies. */
-	if (VK_NULL_HANDLE != m_context.m_wsi.m_swapchain.m_handle)
-	{
-		m_settings.color_format = m_context.m_wsi.m_swapchain.m_images[0]->m_info.m_format;
-		m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
-	}
-	else
-	{
-		logger::warn("Swapchain not initialized when setting default framebuffer formats, using defaults");
-		m_settings.color_format = VK_FORMAT_B8G8R8A8_SRGB;
-		m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
-	}
 }
 
 editor::~editor()
@@ -98,7 +86,7 @@ void editor::draw()
 				    VkViewport viewport = {
 					    0.0f, (float)extent.height, (float)extent.width, -(float)extent.height, 0.0f, 1.0f
 				    };
-				    VkRect2D scissor = { { 0.0f, 0.0f }, extent };
+				    VkRect2D scissor = { { 0, 0 }, extent };
 				    vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
 				    vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
 

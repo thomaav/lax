@@ -30,12 +30,12 @@ void resource_allocator::build(instance &instance, device &device)
 	vulkan_functions.vkGetDeviceProcAddr = vkGetDeviceProcAddr;
 	VmaAllocatorCreateInfo alloc_info = {};
 	alloc_info.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
-	alloc_info.vulkanApiVersion = VK_API_VERSION_1_3;
+	alloc_info.vulkanApiVersion = VK_API_VERSION_1_4;
 	alloc_info.physicalDevice = m_device->m_physical.m_handle;
 	alloc_info.device = m_device->m_logical.m_handle;
 	alloc_info.instance = m_instance->m_handle;
 	alloc_info.pVulkanFunctions = &vulkan_functions;
-	vmaCreateAllocator(&alloc_info, &m_allocator);
+	VULKAN_ASSERT_SUCCESS(vmaCreateAllocator(&alloc_info, &m_allocator));
 }
 
 buffer resource_allocator::allocate_buffer(VkBufferUsageFlags usage, VkDeviceSize size, buffer_memory memory)

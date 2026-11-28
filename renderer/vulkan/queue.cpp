@@ -6,7 +6,7 @@ namespace vulkan
 
 void queue::build(device &device)
 {
-	vkGetDeviceQueue(device.m_logical.m_handle, *device.m_physical.m_queue_family.m_all, 0, &m_handle);
+	vkGetDeviceQueue(device.m_logical.m_handle, device.m_physical.m_queue_family, 0, &m_handle);
 }
 
 void queue::submit(command_buffer &command_buffer, semaphore &wait_semaphore, VkPipelineStageFlags wait_stage,

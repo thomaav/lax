@@ -43,7 +43,7 @@ void ui::build(editor &editor)
 	init_info.Instance = m_editor->m_context.m_instance.m_handle;
 	init_info.PhysicalDevice = m_editor->m_context.m_device.m_physical.m_handle;
 	init_info.Device = m_editor->m_context.m_device.m_logical.m_handle;
-	init_info.QueueFamily = *m_editor->m_context.m_device.m_physical.m_queue_family.m_all;
+	init_info.QueueFamily = m_editor->m_context.m_device.m_physical.m_queue_family;
 	init_info.Queue = m_editor->m_context.m_queue.m_handle;
 	init_info.PipelineCache = VK_NULL_HANDLE;
 	init_info.DescriptorPoolSize = 1024; /* Number of combined image samplers. */
@@ -53,9 +53,8 @@ void ui::build(editor &editor)
 	init_info.PipelineRenderingCreateInfo.pNext = nullptr;
 	init_info.PipelineRenderingCreateInfo.viewMask = 0;
 	init_info.PipelineRenderingCreateInfo.colorAttachmentCount = 1;
-	init_info.PipelineRenderingCreateInfo.pColorAttachmentFormats =
-	    &m_editor->m_context.m_wsi.m_swapchain.m_images[0]->m_info.m_format;
-	init_info.PipelineRenderingCreateInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
+	init_info.PipelineRenderingCreateInfo.pColorAttachmentFormats = &m_editor->m_context.m_wsi.m_swapchain.m_format;
+	init_info.PipelineRenderingCreateInfo.depthAttachmentFormat = VK_FORMAT_UNDEFINED;
 	init_info.PipelineRenderingCreateInfo.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
 	/* ImGui reuses its per-frame vertex buffers every ImageCount frames. */
 	init_info.MinImageCount = m_editor->m_context.m_wsi.m_swapchain.m_images.size();
@@ -156,13 +155,13 @@ void ui::generate_scene()
 			{
 				for (auto &[e, static_mesh] : m_editor->m_scene.m_static_mesh_storage)
 				{
-					ImGui::Text("[e%lu] Static mesh", e);
+					ImGui::Text("[e%llu] Static mesh", (unsigned long long)e);
 				}
 				ImGui::TreePop();
 			}
 			for (auto &[e, skybox] : m_editor->m_scene.m_skybox_storage)
 			{
-				ImGui::Text("[e%lu] Skybox", e);
+				ImGui::Text("[e%llu] Skybox", (unsigned long long)e);
 			}
 			ImGui::TreePop();
 		}

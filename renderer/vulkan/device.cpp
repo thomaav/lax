@@ -92,14 +92,9 @@ void device::add_extension(const char *extension)
 	m_extensions.push_back(extension);
 }
 
-void device::log_info()
-{
-	logger::info("Picked physical device %s", m_physical.m_properties.deviceName);
-}
-
 void device::build(instance &instance, VkSurfaceKHR surface)
 {
-	find_physical_device(instance, surface, false);
+	find_physical_device(instance, surface);
 	VULKAN_ASSERT_NOT_NULL(m_physical.m_handle);
 
 	create_logical_device();
@@ -113,7 +108,7 @@ void device::wait()
 	vkDeviceWaitIdle(m_logical.m_handle);
 }
 
-void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool must_be_discrete)
+void device::find_physical_device(instance &instance, VkSurfaceKHR surface)
 {
 	u32 physical_device_count = 0;
 	vkEnumeratePhysicalDevices(instance.m_handle, &physical_device_count, nullptr);
@@ -122,46 +117,39 @@ void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool
 	std::vector<VkPhysicalDevice> physical_devices(physical_device_count);
 	vkEnumeratePhysicalDevices(instance.m_handle, &physical_device_count, physical_devices.data());
 
-	for (u32 i = 0; i < physical_device_count; ++i)
+	for (VkPhysicalDevice physical_device : physical_devices)
 	{
 		VkPhysicalDeviceProperties device_properties;
-		VkPhysicalDeviceFeatures device_features;
-
-		vkGetPhysicalDeviceProperties(physical_devices[i], &device_properties);
-		vkGetPhysicalDeviceFeatures(physical_devices[i], &device_features);
-
-		bool suitable = true;
+		vkGetPhysicalDeviceProperties(physical_device, &device_properties);
+		if (device_properties.apiVersion < VK_API_VERSION_1_4)
 		{
-			if (must_be_discrete)
-			{
-				suitable &= device_properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU;
-			}
-
-			/* Must support Vulkan 1.4. */
-			suitable &= device_properties.apiVersion >= VK_API_VERSION_1_4;
-
-			/* Must have a queue with all capabilities (for now... simplest). */
-			std::optional<u32> queue_family_index = find_queue_family_with_all_capabilities(physical_devices[i]);
-			suitable &= queue_family_index.has_value();
-
-			/* Must have all required device extensions. */
-			suitable &= physical_device_has_required_extensions(physical_devices[i], m_extensions);
-
-			/* Also check for presentation support. */
-			VkBool32 present_support = false;
-			vkGetPhysicalDeviceSurfaceSupportKHR(physical_devices[i], *queue_family_index, surface, &present_support);
-			suitable &= present_support;
-
-			if (suitable)
-			{
-				m_physical.m_handle = physical_devices[i];
-				m_physical.m_properties = device_properties;
-				m_physical.m_queue_family.m_all = *queue_family_index;
-
-				log_info();
-				return;
-			}
+			continue;
 		}
+
+		/* Must have a queue with all capabilities (for now... simplest). */
+		const std::optional<u32> queue_family_index = find_queue_family_with_all_capabilities(physical_device);
+		if (!queue_family_index.has_value())
+		{
+			continue;
+		}
+
+		if (!physical_device_has_required_extensions(physical_device, m_extensions))
+		{
+			continue;
+		}
+
+		VkBool32 present_support = VK_FALSE;
+		vkGetPhysicalDeviceSurfaceSupportKHR(physical_device, *queue_family_index, surface, &present_support);
+		if (!present_support)
+		{
+			continue;
+		}
+
+		m_physical.m_handle = physical_device;
+		m_physical.m_properties = device_properties;
+		m_physical.m_queue_family = *queue_family_index;
+		logger::info("Picked physical device %s", m_physical.m_properties.deviceName);
+		return;
 	}
 
 	assert_if(true, "No suitable physical device found");
@@ -169,15 +157,14 @@ void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool
 
 void device::create_logical_device()
 {
-	u32 queue_index = find_queue_family_with_all_capabilities(m_physical.m_handle).value();
 	VkDeviceQueueCreateInfo queue_create_info = {};
 	queue_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-	queue_create_info.queueFamilyIndex = queue_index;
+	queue_create_info.queueFamilyIndex = m_physical.m_queue_family;
 	queue_create_info.queueCount = 1;
 	float queue_priority = 1.0f;
 	queue_create_info.pQueuePriorities = &queue_priority;
 
-	/* Core features required by the renderer, all mandatory in Vulkan 1.3. */
+	/* Core features required by the renderer, all mandatory in Vulkan 1.4. */
 	VkPhysicalDeviceVulkan12Features vulkan12_features = {};
 	vulkan12_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
 	vulkan12_features.bufferDeviceAddress = VK_TRUE;
@@ -187,7 +174,12 @@ void device::create_logical_device()
 	vulkan13_features.pNext = &vulkan12_features;
 	vulkan13_features.synchronization2 = VK_TRUE;
 	vulkan13_features.dynamicRendering = VK_TRUE;
-	void *features = &vulkan13_features;
+
+	VkPhysicalDeviceVulkan14Features vulkan14_features = {};
+	vulkan14_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_4_FEATURES;
+	vulkan14_features.pNext = &vulkan13_features;
+	vulkan14_features.pushDescriptor = VK_TRUE;
+	void *features = &vulkan14_features;
 
 	/* The renderer uses VK_IMAGE_LAYOUT_GENERAL everywhere, which is always valid. This extension guarantees it is
 	 * also as fast as the specific layouts. */

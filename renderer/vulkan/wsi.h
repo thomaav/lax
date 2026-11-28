@@ -47,7 +47,6 @@ public:
 
 		VkFormat m_format = {};
 		VkExtent2D m_extent = {};
-		std::vector<VkImage> m_vulkan_images = {};
 		std::vector<ref<image>> m_images = {};
 		std::vector<ref<image_view>> m_image_views = {};
 		/* Per image rather than per frame: a present semaphore can only be reused once its image is reacquired. */
