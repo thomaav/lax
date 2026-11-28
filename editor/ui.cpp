@@ -295,6 +295,7 @@ void ui::generate_settings()
 	static int sample_count_selection = 1;
 	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
 	static int anisotropy_selection = 4;
+	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
 	ImGui::Begin("Settings", nullptr, default_window_flags);
 	{
 		ImGui::Checkbox("Skybox", &m_editor->m_settings.enable_skybox);
@@ -317,6 +318,13 @@ void ui::generate_settings()
 			}
 		}
 		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
+		int tone_mapper_selection = (int)m_editor->m_settings.tone_mapper;
+		if (ImGui::Combo("##Tone mapping", &tone_mapper_selection, tone_mappers.data(), tone_mappers.size()))
+		{
+			m_editor->m_settings.tone_mapper = (tone_mapper)tone_mapper_selection;
+		}
+		ImGui::DragFloat("Exposure", &m_editor->m_settings.exposure, 0.05f, -10.0f, 10.0f, "%+.2f EV",
+		                 ImGuiSliderFlags_AlwaysClamp);
 	}
 	ImGui::End();
 }

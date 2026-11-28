@@ -9,6 +9,14 @@
 
 #include <utils/type.h>
 
+/* Must match the TONE_MAPPER_* values in tonemap.frag. */
+enum class tone_mapper : u32
+{
+	none,
+	reinhard,
+	aces,
+};
+
 struct settings
 {
 	/* Set from the settings window. */
@@ -18,6 +26,9 @@ struct settings
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
 	bool enable_alpha_to_coverage;
+	/* In stops, each doubling or halving the light. */
+	float exposure;
+	tone_mapper tone_mapper;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;

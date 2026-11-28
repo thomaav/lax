@@ -1,6 +1,15 @@
+#include <cmath>
+
 #include <platform/input.h>
 
 #include "editor.h"
+
+struct tonemap_uniforms
+{
+	/* Linear scale, 2 to the power of the exposure in stops. */
+	float exposure;
+	u32 tone_mapper;
+};
 
 void editor::build_default_settings()
 {
@@ -10,6 +19,8 @@ void editor::build_default_settings()
 	m_settings.enable_grid = true;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
+	m_settings.exposure = 0.0f;
+	m_settings.tone_mapper = tone_mapper::aces;
 	m_settings.hdr_color_format = VK_FORMAT_R16G16B16A16_SFLOAT;
 	m_settings.color_format = m_context.m_wsi.m_swapchain.m_format;
 	m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
@@ -222,6 +233,10 @@ void editor::draw()
 					    cmd_buf.bind_pipeline(m_tonemap_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 					    cmd_buf.set_texture(0, *hdr_resolve.m_texture, m_context.m_default_sampler,
 					                        VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    cmd_buf.push_constants(tonemap_uniforms{
+					        .exposure = std::exp2(m_settings.exposure),
+					        .tone_mapper = (u32)m_settings.tone_mapper,
+					    });
 					    vkCmdDraw(cmd_buf.m_handle, 3, 1, 0, 0);
 				    }
 				    vkCmdEndRendering(cmd_buf.m_handle);
