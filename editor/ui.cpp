@@ -66,9 +66,10 @@ void ui::build(editor &editor)
 	ImGui_ImplVulkan_Init(&init_info);
 }
 
-void ui::generate_frame()
+void ui::generate_frame(const vulkan::texture &viewport_texture)
 {
 	assert_if(nullptr == m_editor, "UI has no editor reference");
+	update_viewport_texture(viewport_texture);
 
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -119,6 +120,7 @@ void ui::generate_docking()
 		ImGuiID dock_right_bottom_id =
 		    ImGui::DockBuilderSplitNode(dock_right_id, ImGuiDir_Down, 0.60f, nullptr, &dock_right_id);
 
+		ImGui::DockBuilderDockWindow("Viewport", central_node_id);
 		ImGui::DockBuilderDockWindow("Console", dock_bottom_id);
 		ImGui::DockBuilderDockWindow("Scene", dock_left_id);
 		ImGui::DockBuilderDockWindow("Settings", dock_right_id);
@@ -240,15 +242,36 @@ void ui::generate_debug()
 
 void ui::generate_viewport()
 {
-	ImGuiDockNode *central_node =
-	    ImGui::DockContextFindNodeByID(ImGui::GetCurrentContext(), get_dockspace_id())->CentralNode;
-	/* ImGui works in window coordinates, the viewport is copied into the swapchain-sized framebuffer in pixels. */
-	const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
-	const VkExtent2D extent = m_editor->m_context.m_wsi.m_swapchain.m_extent;
-	const u32 x = std::min((u32)(central_node->Pos.x * scale.x), extent.width - 1);
-	const u32 y = std::min((u32)(central_node->Pos.y * scale.y), extent.height - 1);
-	m_editor->m_settings.viewport_x = x;
-	m_editor->m_settings.viewport_y = y;
-	m_editor->m_settings.viewport_width = std::clamp((u32)(central_node->Size.x * scale.x), 1u, extent.width - x);
-	m_editor->m_settings.viewport_height = std::clamp((u32)(central_node->Size.y * scale.y), 1u, extent.height - y);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+	ImGui::Begin("Viewport", nullptr,
+	             default_window_flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+	{
+		/* The texture shown was rendered at last frame's size, so a resize shows it stretched for a frame. */
+		const ImVec2 size = ImGui::GetContentRegionAvail();
+		ImGui::Image((ImTextureID)m_viewport_descriptor_set, size);
+
+		/* ImGui works in window coordinates, the viewport is rendered in pixels. */
+		const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
+		m_editor->m_settings.viewport_width = std::max((u32)(size.x * scale.x), 1u);
+		m_editor->m_settings.viewport_height = std::max((u32)(size.y * scale.y), 1u);
+	}
+	ImGui::End();
+	ImGui::PopStyleVar();
+}
+
+void ui::update_viewport_texture(const vulkan::texture &viewport_texture)
+{
+	if (viewport_texture.m_image_view.m_handle == m_viewport_image_view)
+	{
+		return;
+	}
+
+	if (VK_NULL_HANDLE != m_viewport_descriptor_set)
+	{
+		m_editor->m_context.defer_destroy([descriptor_set = m_viewport_descriptor_set]()
+		                                  { ImGui_ImplVulkan_RemoveTexture(descriptor_set); });
+	}
+	m_viewport_image_view = viewport_texture.m_image_view.m_handle;
+	m_viewport_descriptor_set =
+	    ImGui_ImplVulkan_AddTexture(viewport_texture.m_sampler, m_viewport_image_view, VK_IMAGE_LAYOUT_GENERAL);
 }

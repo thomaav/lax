@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <vector>
 
 #pragma clang diagnostic push
@@ -42,8 +43,13 @@ public:
 
 	void begin_frame();
 	command_buffer &get_command_buffer();
-	void end_frame(texture &frame_texture);
+	/* Acquires the image presented by end_frame(), ready to be rendered to as a color attachment. */
+	const image_view &acquire_swapchain_image();
+	void end_frame();
 	u32 get_frames_in_flight() const;
+
+	/* Waits for the GPU and runs all deferred destroys. */
+	void wait_idle();
 
 	/* Destroys the resource once the GPU has finished all frames that may be using it. */
 	void defer_destroy(std::function<void()> destroy);
@@ -78,6 +84,7 @@ private:
 
 	std::vector<frame> m_frames = {};
 	u32 m_frame_index = 0;
+	std::optional<u32> m_swapchain_image_index = {};
 };
 
 } /* namespace vulkan */

@@ -22,11 +22,7 @@ context::~context()
 		return;
 	}
 
-	m_device.wait();
-	for (frame &frame : m_frames)
-	{
-		run_deferred_destroys(frame);
-	}
+	wait_idle();
 }
 
 void context::add_instance_extension(const char *extension)
@@ -93,50 +89,56 @@ command_buffer &context::get_command_buffer()
 	return get_current_frame().m_command_buffer;
 }
 
-void context::end_frame(texture &frame_texture)
+const image_view &context::acquire_swapchain_image()
 {
+	assert_if(m_swapchain_image_index.has_value(), "Swapchain image already acquired this frame");
 	frame &frame = get_current_frame();
-	command_buffer &command_buffer = frame.m_command_buffer;
 
 	u32 image_index = 0;
 	m_wsi.acquire_image(frame.m_acquire_semaphore, &image_index);
-	image &swapchain_image = *m_wsi.m_swapchain.m_images[image_index];
+	m_swapchain_image_index = image_index;
+
+	/* The submission waits for the acquire at the color attachment output stage, so the first barrier on the
+	 * swapchain image must start there to be ordered after the acquire. */
+	frame.m_command_buffer.transition_image_layout(
+	    *m_wsi.m_swapchain.m_images[image_index], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
+	    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_NONE,
+	    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+	    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+
+	return *m_wsi.m_swapchain.m_image_views[image_index];
+}
+
+void context::end_frame()
+{
+	assert_if(!m_swapchain_image_index.has_value(), "No swapchain image was acquired this frame");
+	const u32 image_index = *m_swapchain_image_index;
+	m_swapchain_image_index.reset();
+
+	frame &frame = get_current_frame();
+	command_buffer &command_buffer = frame.m_command_buffer;
 	semaphore &present_semaphore = *m_wsi.m_swapchain.m_present_semaphores[image_index];
 
-	/* Copy the frame to the swapchain. The submission waits for the acquire at the transfer stage, so the first
-	 * barrier on the swapchain image must start there to be ordered after the acquire. Its old contents can be
-	 * discarded since the copy overwrites all of it. */
-	command_buffer.memory_barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
-	                              VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
-	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_NONE,
-	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-
-	VkImageCopy copy_info = {};
-	copy_info.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-	copy_info.srcSubresource.mipLevel = 0;
-	copy_info.srcSubresource.baseArrayLayer = 0;
-	copy_info.srcSubresource.layerCount = 1;
-	copy_info.srcOffset = { 0, 0, 0 };
-	copy_info.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-	copy_info.dstSubresource.mipLevel = 0;
-	copy_info.dstSubresource.baseArrayLayer = 0;
-	copy_info.dstSubresource.layerCount = 1;
-	copy_info.dstOffset = { 0, 0, 0 };
-	copy_info.extent = { frame_texture.m_image.m_info.m_width, frame_texture.m_image.m_info.m_height, 1 };
-	vkCmdCopyImage(command_buffer.m_handle, frame_texture.m_image.m_handle, VK_IMAGE_LAYOUT_GENERAL,
-	               swapchain_image.m_handle, VK_IMAGE_LAYOUT_GENERAL, 1, &copy_info);
-
-	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
-	                                       VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
+	command_buffer.transition_image_layout(
+	    *m_wsi.m_swapchain.m_images[image_index], VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+	    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+	    VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
 	command_buffer.end();
 
 	frame.m_uniform_allocator.flush();
 	frame.m_fence.reset();
-	m_queue.submit(command_buffer, frame.m_acquire_semaphore, VK_PIPELINE_STAGE_TRANSFER_BIT, present_semaphore,
-	               frame.m_fence);
+	m_queue.submit(command_buffer, frame.m_acquire_semaphore, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+	               present_semaphore, frame.m_fence);
 	m_queue.present(present_semaphore, m_wsi, image_index);
+}
+
+void context::wait_idle()
+{
+	m_device.wait();
+	for (frame &frame : m_frames)
+	{
+		run_deferred_destroys(frame);
+	}
 }
 
 u32 context::get_frames_in_flight() const

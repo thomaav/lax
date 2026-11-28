@@ -20,8 +20,6 @@ struct settings
 	VkFormat depth_format;
 
 	/* Should not be set by the editor. */
-	u32 viewport_x;
-	u32 viewport_y;
 	u32 viewport_width;
 	u32 viewport_height;
 };

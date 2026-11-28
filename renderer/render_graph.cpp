@@ -36,8 +36,7 @@ render_texture &render_pass::add_color_texture(std::string_view name, const rend
 	m_written_textures.emplace_back(name);
 
 	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	/* (TODO, thoave01): Remove transfer source. */
-	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
 	return rt;
 }
 
@@ -55,8 +54,16 @@ render_texture &render_pass::add_resolve_texture(std::string_view name, const re
 	m_written_textures.emplace_back(name);
 
 	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	/* (TODO, thoave01): Remove transfer source. */
-	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+	return rt;
+}
+
+render_texture &render_pass::add_sampled_texture(std::string_view name)
+{
+	m_read_textures.emplace_back(name);
+
+	render_texture &rt = m_render_graph.get_render_texture(name);
+	rt.m_usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
 	return rt;
 }
 

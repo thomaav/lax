@@ -100,6 +100,7 @@ public:
 	render_texture &add_color_texture(std::string_view name, const render_texture_info &info);
 	render_texture &add_depth_stencil_texture(std::string_view name, const render_texture_info &info);
 	render_texture &add_resolve_texture(std::string_view name, const render_texture_info &info);
+	render_texture &add_sampled_texture(std::string_view name);
 	render_texture &add_transfer_src_texture(std::string_view name);
 	render_texture &add_transfer_dst_texture(std::string_view name, const render_texture_info &info);
 
