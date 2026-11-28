@@ -17,9 +17,10 @@
 using entity = u64;
 template <typename T> using estorage = std::unordered_map<entity, T>;
 
-/* Must match MAX_DIRECTIONAL_LIGHTS and MAX_POINT_LIGHTS in the shaders. */
+/* Must match MAX_DIRECTIONAL_LIGHTS, MAX_POINT_LIGHTS and MAX_SPOT_LIGHTS in the shaders. */
 static constexpr u32 max_directional_lights = 4;
 static constexpr u32 max_point_lights = 16;
+static constexpr u32 max_spot_lights = 16;
 
 struct gpu_directional_light
 {
@@ -37,6 +38,17 @@ struct gpu_point_light
 	glm::vec4 radiance;
 };
 
+struct gpu_spot_light
+{
+	/* Position in xyz, range in w. */
+	glm::vec4 position_range;
+	/* The direction the cone points in in xyz. The cone falloff is clamp(cos(angle) * scale + offset, 0, 1)^2, with
+	 * angle from the cone's axis, scale in w here and offset in w of radiance_cone_offset. */
+	glm::vec4 direction_cone_scale;
+	/* Color times intensity in xyz. */
+	glm::vec4 radiance_cone_offset;
+};
+
 /* Laid out to match std140. */
 struct scene_uniforms
 {
@@ -48,12 +60,14 @@ struct scene_uniforms
 	glm::vec4 ambient;
 	u32 directional_light_count;
 	u32 point_light_count;
-	u32 padding[2];
+	u32 spot_light_count;
+	u32 padding;
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
+	gpu_spot_light spot_lights[max_spot_lights];
 };
 static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights +
-                                            4 * 4 * 2 * max_point_lights,
+                                            4 * 4 * 2 * max_point_lights + 4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");
 
 class scene

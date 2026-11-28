@@ -30,7 +30,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_default_pipeline = &m_skybox_storage[skybox_e]->m_pipeline;
 
 	/* Lights. A faint blue sky ambient, a warm sun shining in through the open roof, a torch-like point light in the
-	 * middle of the courtyard, and a cool spot light shining down on the floor further along. */
+	 * middle of the courtyard, and a cool spot light shining down on the floor in front of the camera. */
 	m_ambient_light_storage[create_entity()] = { .m_color = glm::vec3(0.6f, 0.7f, 1.0f), .m_intensity = 0.2f };
 	m_directional_light_storage[create_entity()] = {
 		.m_color = glm::vec3(1.0f, 0.95f, 0.85f),
@@ -46,8 +46,8 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_spot_light_storage[create_entity()] = {
 		.m_color = glm::vec3(0.6f, 0.8f, 1.0f),
 		.m_intensity = 60.0f,
-		.m_position = glm::vec3(6.0f, 8.0f, 0.0f),
-		.m_direction = glm::normalize(glm::vec3(0.3f, -1.0f, 0.0f)),
+		.m_position = glm::vec3(-4.0f, 6.0f, 0.0f),
+		.m_direction = glm::normalize(glm::vec3(0.2f, -1.0f, 0.0f)),
 		.m_range = 20.0f,
 		.m_inner_cone_angle = glm::radians(15.0f),
 		.m_outer_cone_angle = glm::radians(25.0f),
@@ -103,6 +103,24 @@ void scene::update(vulkan::context &context, const settings &settings)
 			m_uniforms.point_lights[m_uniforms.point_light_count++] = {
 				.position_range = glm::vec4(light.m_position, light.m_range),
 				.radiance = glm::vec4(light.m_color * light.m_intensity, 0.0f),
+			};
+		}
+	}
+	m_uniforms.spot_light_count = 0;
+	for (const auto &[e, light] : m_spot_light_storage)
+	{
+		if (light.m_enabled && m_uniforms.spot_light_count < max_spot_lights)
+		{
+			/* As in KHR_lights_punctual, a linear ramp in cos(angle) from 0 at the outer angle to 1 at the inner angle,
+			 * squared in the shader. Clamped to avoid a division by zero when the angles are equal. */
+			const float cos_outer = std::cos(light.m_outer_cone_angle);
+			const float cos_inner = std::cos(light.m_inner_cone_angle);
+			const float cone_scale = 1.0f / std::max(cos_inner - cos_outer, 0.001f);
+			const float cone_offset = -cos_outer * cone_scale;
+			m_uniforms.spot_lights[m_uniforms.spot_light_count++] = {
+				.position_range = glm::vec4(light.m_position, light.m_range),
+				.direction_cone_scale = glm::vec4(glm::normalize(light.m_direction), cone_scale),
+				.radiance_cone_offset = glm::vec4(light.m_color * light.m_intensity, cone_offset),
 			};
 		}
 	}

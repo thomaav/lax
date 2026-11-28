@@ -6,9 +6,10 @@ layout(location = 2) in vec3 position;
 
 layout(location = 0) out vec4 out_color;
 
-/* Must match max_directional_lights and max_point_lights in scene.h. */
+/* Must match max_directional_lights, max_point_lights and max_spot_lights in scene.h. */
 #define MAX_DIRECTIONAL_LIGHTS 4
 #define MAX_POINT_LIGHTS 16
+#define MAX_SPOT_LIGHTS 16
 
 struct directional_light
 {
@@ -24,6 +25,16 @@ struct point_light
 	vec4 radiance;
 };
 
+struct spot_light
+{
+	/* Position in xyz, range in w. */
+	vec4 position_range;
+	/* The direction the cone points in in xyz, cone scale in w. */
+	vec4 direction_cone_scale;
+	/* Radiance in xyz, cone offset in w. */
+	vec4 radiance_cone_offset;
+};
+
 layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
@@ -32,8 +43,10 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	vec4 ambient;
 	uint directional_light_count;
 	uint point_light_count;
+	uint spot_light_count;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
+	spot_light spot_lights[MAX_SPOT_LIGHTS];
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
 
@@ -64,6 +77,13 @@ void add_light(inout lighting_terms lighting, vec3 normal, vec3 view_direction, 
 	lighting.specular += radiance * pow(max(dot(normal, half_vector), 0.0), SHININESS) * n_dot_l;
 }
 
+/* Inverse square falloff, windowed to reach zero at the range, as in KHR_lights_punctual. */
+float distance_attenuation(float distance, float range)
+{
+	const float window = clamp(1.0 - pow(distance / range, 4.0), 0.0, 1.0);
+	return window * window / (distance * distance);
+}
+
 lighting_terms compute_lighting(vec3 normal)
 {
 	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
@@ -78,10 +98,21 @@ lighting_terms compute_lighting(vec3 normal)
 		const point_light light = scene_uniforms.point_lights[i];
 		const vec3 to_light = light.position_range.xyz - position;
 		const float distance = max(length(to_light), 0.0001);
-		/* Inverse square falloff, windowed to reach zero at the range, as in KHR_lights_punctual. */
-		const float window = clamp(1.0 - pow(distance / light.position_range.w, 4.0), 0.0, 1.0);
-		const float attenuation = window * window / (distance * distance);
+		const float attenuation = distance_attenuation(distance, light.position_range.w);
 		add_light(lighting, normal, view_direction, to_light / distance, light.radiance.rgb * attenuation);
+	}
+	for (uint i = 0; i < scene_uniforms.spot_light_count; ++i)
+	{
+		const spot_light light = scene_uniforms.spot_lights[i];
+		const vec3 to_light = light.position_range.xyz - position;
+		const float distance = max(length(to_light), 0.0001);
+		const vec3 light_direction = to_light / distance;
+		/* The cosine of the angle between the cone's axis and the direction from the light to this point. */
+		const float cos_angle = dot(light.direction_cone_scale.xyz, -light_direction);
+		float cone = clamp(cos_angle * light.direction_cone_scale.w + light.radiance_cone_offset.w, 0.0, 1.0);
+		cone *= cone;
+		const float attenuation = distance_attenuation(distance, light.position_range.w) * cone;
+		add_light(lighting, normal, view_direction, light_direction, light.radiance_cone_offset.rgb * attenuation);
 	}
 	return lighting;
 }
