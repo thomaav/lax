@@ -22,16 +22,21 @@ vec3 reinhard(vec3 color)
 	return color / (1.0 + color);
 }
 
-/* Krzysztof Narkowicz's curve fit of the ACES filmic tone mapping used in film, a cheap approximation of the full
- * transform. An S-curve: it darkens shadows and lifts midtones for contrast, then rolls highlights off into white. */
+/* Stephen Hill's fit of the ACES filmic tone mapping used in film, the reference transforms (RRT and ODT) for an sRGB
+ * display. An S-curve: it darkens shadows and adds midtone contrast, then rolls highlights off into white. Unlike a
+ * curve applied directly to the sRGB channels, it works in ACES's own color space and includes the reference's slight
+ * desaturation, so saturated colors don't get even more saturated. Mid gray 0.18 comes out at about 0.1, as in the
+ * reference, so it wants a brighter exposure than no tone mapping. */
 vec3 aces(vec3 color)
 {
-	const float a = 2.51;
-	const float b = 0.03;
-	const float c = 2.43;
-	const float d = 0.59;
-	const float e = 0.14;
-	return clamp((color * (a * color + b)) / (color * (c * color + d) + e), 0.0, 1.0);
+	/* sRGB to the ACES AP1 color space, with the reference's desaturation. GLSL matrices are column major. */
+	const mat3 input_matrix = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+	/* Back to sRGB. */
+	const mat3 output_matrix =
+	    mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+	color = input_matrix * color;
+	color = (color * (color + 0.0245786) - 0.000090537) / (color * (0.983729 * color + 0.4329510) + 0.238081);
+	return clamp(output_matrix * color, 0.0, 1.0);
 }
 
 void main()
