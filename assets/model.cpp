@@ -109,7 +109,7 @@ void model::load(const char *path)
 		if (AI_SUCCESS == assimp_material->GetTexture(aiTextureType_DIFFUSE, texture_idx, &texture_path))
 		{
 			/* Validate texture. */
-			aiTexture *texture = scene->mTextures[texture_idx];
+			const aiTexture *texture = scene->GetEmbeddedTexture(texture_path.C_Str());
 			assert_if(nullptr == texture, "Assimp could not get diffuse aiTexture for %s, mesh %u", path, mesh_idx);
 			assert_if(texture->mHeight != 0, "Found raw texture data with Assimp, handling not implemented");
 
