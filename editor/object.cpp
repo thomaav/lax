@@ -70,54 +70,65 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 {
 	m_model = model;
 
-	/* Vertex buffer. */
-	const std::vector<vertex> &vertices = m_model->m_meshes[0].m_vertices;
-	const VkDeviceSize vertices_size = sizeof(vertices[0]) * vertices.size();
-	m_vertex_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices_size,
-	                                                               vulkan::buffer_memory::gpu_only);
-	m_vertex_buffer.upload(context, vertices.data(), vertices_size);
+	/* Vertex and index buffers. */
+	m_meshes.reserve(m_model->m_meshes.size());
+	for (const assets::mesh &mesh : m_model->m_meshes)
+	{
+		gpu_mesh &gpu_mesh = m_meshes.emplace_back();
 
-	/* Index buffer. */
-	const std::vector<u32> &indices = m_model->m_meshes[0].m_indices;
-	const VkDeviceSize indices_size = sizeof(indices[0]) * indices.size();
-	m_index_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices_size,
-	                                                              vulkan::buffer_memory::gpu_only);
-	m_index_buffer.upload(context, indices.data(), indices_size);
-	m_index_count = indices.size();
+		const VkDeviceSize vertices_size = sizeof(mesh.m_vertices[0]) * mesh.m_vertices.size();
+		gpu_mesh.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
+		    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices_size, vulkan::buffer_memory::gpu_only);
+		gpu_mesh.m_vertex_buffer.upload(context, mesh.m_vertices.data(), vertices_size);
 
-	/* Diffuse texture. */
-	const assets::material &material = m_model->m_materials[m_model->m_meshes[0].m_material];
-	const assets::image &base_color = m_model->m_images[material.m_base_color_image];
-	m_diffuse_texture.build(context, { .m_format = VK_FORMAT_R8G8B8A8_SRGB,
-	                                   .m_width = (u32)base_color.m_width,
-	                                   .m_height = (u32)base_color.m_height,
-	                                   .m_usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
-	                                              VK_IMAGE_USAGE_SAMPLED_BIT,
-	                                   .m_mipmapped = true });
-	m_diffuse_texture.m_image.fill(context, base_color.m_data.data(), base_color.m_data.size());
-	m_diffuse_texture.m_image.generate_mipmaps(context);
+		const VkDeviceSize indices_size = sizeof(mesh.m_indices[0]) * mesh.m_indices.size();
+		gpu_mesh.m_index_buffer = context.m_resource_allocator.allocate_buffer(
+		    VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices_size, vulkan::buffer_memory::gpu_only);
+		gpu_mesh.m_index_buffer.upload(context, mesh.m_indices.data(), indices_size);
+		gpu_mesh.m_index_count = mesh.m_indices.size();
+	}
+
+	/* Textures. */
+	m_textures.reserve(m_model->m_images.size());
+	for (const assets::image &image : m_model->m_images)
+	{
+		uref<vulkan::texture> &texture = m_textures.emplace_back(make_uref<vulkan::texture>());
+		texture->build(context, { .m_format = VK_FORMAT_R8G8B8A8_SRGB,
+		                          .m_width = (u32)image.m_width,
+		                          .m_height = (u32)image.m_height,
+		                          .m_usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+		                                     VK_IMAGE_USAGE_SAMPLED_BIT,
+		                          .m_mipmapped = true });
+		texture->m_image.fill(context, image.m_data.data(), image.m_data.size());
+		texture->m_image.generate_mipmaps(context);
+	}
 
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
 	m_pipeline.set_sample_count(sample_count);
 	m_pipeline.build(context.m_device);
-
-	/* Uniforms. */
-	m_uniforms.model = m_model->m_meshes[0].m_transform;
 }
 
 void static_mesh::draw(vulkan::command_buffer &command_buffer)
 {
 	command_buffer.bind_pipeline(m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-	command_buffer.push_constants(m_uniforms);
-	constexpr VkDeviceSize offset = 0;
-	vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &m_vertex_buffer.m_handle, &offset);
-	vkCmdBindIndexBuffer(command_buffer.m_handle, m_index_buffer.m_handle, 0, VK_INDEX_TYPE_UINT32);
-	command_buffer.set_texture(1, m_diffuse_texture, VK_PIPELINE_BIND_POINT_GRAPHICS);
-	vkCmdDrawIndexed(command_buffer.m_handle, m_index_count,
-	                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
-	                 /* firstInstance = */ 0);
+	for (size_t mesh_idx = 0; mesh_idx < m_meshes.size(); ++mesh_idx)
+	{
+		const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
+		const assets::material &material = m_model->m_materials[mesh.m_material];
+		const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
+
+		const object_uniforms uniforms = { .model = m_uniforms.model * mesh.m_transform };
+		command_buffer.push_constants(uniforms);
+		constexpr VkDeviceSize offset = 0;
+		vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
+		vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, VK_INDEX_TYPE_UINT32);
+		command_buffer.set_texture(1, *m_textures[material.m_base_color_image], VK_PIPELINE_BIND_POINT_GRAPHICS);
+		vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
+		                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
+		                 /* firstInstance = */ 0);
+	}
 }
 
 void static_mesh::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)

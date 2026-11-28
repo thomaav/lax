@@ -57,13 +57,21 @@ public:
 	void draw(vulkan::command_buffer &command_buffer) override;
 	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
+	struct gpu_mesh
+	{
+		vulkan::buffer m_vertex_buffer = {};
+		vulkan::buffer m_index_buffer = {};
+		u32 m_index_count = 0;
+	};
+
 	ref<assets::model> m_model;
-	vulkan::buffer m_vertex_buffer = {};
-	u32 m_index_count = 0;
-	vulkan::buffer m_index_buffer = {};
-	vulkan::texture m_diffuse_texture = {};
+	/* Indexed like assets::model::m_meshes. */
+	std::vector<gpu_mesh> m_meshes = {};
+	/* Indexed like assets::model::m_images. */
+	std::vector<uref<vulkan::texture>> m_textures = {};
 	vulkan::pipeline m_pipeline = {};
-	object_uniforms m_uniforms = {};
+	/* Places the whole model in the world, on top of each mesh's own transform. */
+	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
 };
 
 class camera
