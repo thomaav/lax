@@ -62,6 +62,7 @@ public:
 		vulkan::buffer m_vertex_buffer = {};
 		vulkan::buffer m_index_buffer = {};
 		u32 m_index_count = 0;
+		VkIndexType m_index_type = VK_INDEX_TYPE_UINT32;
 	};
 
 	ref<assets::model> m_model;

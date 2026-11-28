@@ -81,10 +81,20 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 		    VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, vertices_size, vulkan::buffer_memory::gpu_only);
 		gpu_mesh.m_vertex_buffer.upload(context, mesh.m_vertices.data(), vertices_size);
 
-		const VkDeviceSize indices_size = sizeof(mesh.m_indices[0]) * mesh.m_indices.size();
+		/* Halve the index buffer when every index fits in 16 bits. */
+		std::vector<u16> indices_u16 = {};
+		const void *indices = mesh.m_indices.data();
+		VkDeviceSize indices_size = sizeof(u32) * mesh.m_indices.size();
+		if (mesh.m_vertices.size() <= 65536)
+		{
+			indices_u16.assign(mesh.m_indices.begin(), mesh.m_indices.end());
+			indices = indices_u16.data();
+			indices_size = sizeof(u16) * indices_u16.size();
+			gpu_mesh.m_index_type = VK_INDEX_TYPE_UINT16;
+		}
 		gpu_mesh.m_index_buffer = context.m_resource_allocator.allocate_buffer(
 		    VK_BUFFER_USAGE_INDEX_BUFFER_BIT, indices_size, vulkan::buffer_memory::gpu_only);
-		gpu_mesh.m_index_buffer.upload(context, mesh.m_indices.data(), indices_size);
+		gpu_mesh.m_index_buffer.upload(context, indices, indices_size);
 		gpu_mesh.m_index_count = mesh.m_indices.size();
 	}
 
@@ -123,7 +133,7 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 		command_buffer.push_constants(uniforms);
 		constexpr VkDeviceSize offset = 0;
 		vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
-		vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, VK_INDEX_TYPE_UINT32);
+		vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
 		command_buffer.set_texture(1, *m_textures[material.m_base_color_image], VK_PIPELINE_BIND_POINT_GRAPHICS);
 		vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
 		                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
