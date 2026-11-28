@@ -67,7 +67,7 @@ void image::build(VmaAllocator allocator, const image_info &image_info)
 	m_info = image_info;
 
 	m_mip_levels = m_info.m_mipmapped ? (u32)(std::floor(std::log2(std::max(m_info.m_width, m_info.m_height)))) + 1 : 1;
-	m_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+	m_initialized = false;
 
 	const VkImageCreateInfo create_info = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,                                                //
@@ -102,7 +102,7 @@ void image::build_external(VkImage handle, VkFormat format, u32 width, u32 heigh
 	m_info.m_height = height;
 	m_info.m_layers = 1;
 	m_mip_levels = 1;
-	m_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+	m_initialized = false;
 }
 
 VkImageSubresourceRange image::get_subresource_range() const
@@ -116,34 +116,6 @@ VkImageSubresourceRange image::get_subresource_range() const
 	};
 }
 
-void image::transition_layout(context &context, VkImageLayout new_layout)
-{
-	command_buffer command_buffer = {};
-	command_buffer.build(context.m_device, context.m_immediate_command_pool);
-	command_buffer.begin();
-	{
-		/* (TODO, thoave01): vkCmdPipelinebarrier2. */
-		VkImageMemoryBarrier barrier = {};
-		barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-		barrier.oldLayout = m_layout;
-		barrier.newLayout = new_layout;
-		barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.image = m_handle;
-		barrier.subresourceRange.aspectMask = get_aspect_from_format(m_info.m_format);
-		barrier.subresourceRange.baseMipLevel = 0;
-		barrier.subresourceRange.levelCount = m_mip_levels;
-		barrier.subresourceRange.baseArrayLayer = 0;
-		barrier.subresourceRange.layerCount = m_info.m_layers;
-		barrier.srcAccessMask = 0;
-		barrier.dstAccessMask = 0;
-		vkCmdPipelineBarrier(command_buffer.m_handle, 0, 0, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-	}
-	command_buffer.end();
-	context.m_queue.submit_and_wait(command_buffer);
-	m_layout = new_layout;
-}
-
 /* (TODO, thoave01): There are multiple submissions in here. Could use VK_EXT_host_image_copy? */
 void image::fill(context &context, const void *data, size_t size)
 {
@@ -152,40 +124,34 @@ void image::fill(context &context, const void *data, size_t size)
 
 void image::fill_layer(context &context, const void *data, size_t size, u32 layer)
 {
-	/* (TODO, thoave01): We don't need to transition all layers. */
-	VkImageLayout old_layout = m_layout;
-	if (VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL != m_layout)
-	{
-		transition_layout(context, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-	}
-
 	buffer staging_buffer = context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, size);
 	staging_buffer.fill(data, size);
 
 	command_buffer command_buffer = {};
 	command_buffer.build(context.m_device, context.m_immediate_command_pool);
 	command_buffer.begin();
+	if (!m_initialized)
 	{
-		VkBufferImageCopy region = {};
-		region.bufferOffset = 0;
-		region.bufferRowLength = 0;
-		region.bufferImageHeight = 0;
-		region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-		region.imageSubresource.mipLevel = 0;
-		region.imageSubresource.baseArrayLayer = layer;
-		region.imageSubresource.layerCount = 1;
-		region.imageOffset = { 0, 0, 0 };
-		region.imageExtent = { m_info.m_width, m_info.m_height, 1 };
-		vkCmdCopyBufferToImage(command_buffer.m_handle, staging_buffer.m_handle, m_handle,
-		                       VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+		command_buffer.initialize_image(*this, VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 	}
+
+	VkBufferImageCopy region = {};
+	region.bufferOffset = 0;
+	region.bufferRowLength = 0;
+	region.bufferImageHeight = 0;
+	region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+	region.imageSubresource.mipLevel = 0;
+	region.imageSubresource.baseArrayLayer = layer;
+	region.imageSubresource.layerCount = 1;
+	region.imageOffset = { 0, 0, 0 };
+	region.imageExtent = { m_info.m_width, m_info.m_height, 1 };
+	vkCmdCopyBufferToImage(command_buffer.m_handle, staging_buffer.m_handle, m_handle, VK_IMAGE_LAYOUT_GENERAL, 1,
+	                       &region);
+
+	command_buffer.memory_barrier(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+	                              VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT);
 	command_buffer.end();
 	context.m_queue.submit_and_wait(command_buffer);
-
-	if (m_layout != old_layout && old_layout != VK_IMAGE_LAYOUT_UNDEFINED)
-	{
-		transition_layout(context, old_layout);
-	}
 }
 
 void image::generate_mipmaps(context &context)
@@ -195,13 +161,7 @@ void image::generate_mipmaps(context &context)
 		return;
 	}
 	assert_if(m_info.m_layers != 1, "No mipmap generation supported for layered images");
-
-	VkImageLayout old_layout = m_layout;
-	if (VK_IMAGE_LAYOUT_GENERAL != m_layout)
-	{
-		/* (TODO, thoave01): Transition each level independently to avoid GENERAL. */
-		transition_layout(context, VK_IMAGE_LAYOUT_GENERAL);
-	}
+	assert_if(!m_initialized, "Image must be filled before generating mipmaps");
 
 	int width = m_info.m_width;
 	int height = m_info.m_height;
@@ -210,22 +170,8 @@ void image::generate_mipmaps(context &context)
 	command_buffer.begin();
 	for (u32 i = 1; i < m_mip_levels; ++i)
 	{
-		VkImageMemoryBarrier barrier = {};
-		barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-		barrier.oldLayout = m_layout;
-		barrier.newLayout = m_layout;
-		barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-		barrier.image = m_handle;
-		barrier.subresourceRange.aspectMask = get_aspect_from_format(m_info.m_format);
-		barrier.subresourceRange.baseMipLevel = i - 1;
-		barrier.subresourceRange.levelCount = 1;
-		barrier.subresourceRange.baseArrayLayer = 0;
-		barrier.subresourceRange.layerCount = m_info.m_layers;
-		barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-		barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
-		vkCmdPipelineBarrier(command_buffer.m_handle, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
-		                     0, nullptr, 0, nullptr, 1, &barrier);
+		command_buffer.memory_barrier(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+		                              VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 
 		VkImageBlit blit = {};
 		blit.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -246,13 +192,10 @@ void image::generate_mipmaps(context &context)
 		width = std::max(width / 2, 1);
 		height = std::max(height / 2, 1);
 	}
+	command_buffer.memory_barrier(VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+	                              VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT);
 	command_buffer.end();
 	context.m_queue.submit_and_wait(command_buffer);
-
-	if (m_layout != old_layout && old_layout != VK_IMAGE_LAYOUT_UNDEFINED)
-	{
-		transition_layout(context, old_layout);
-	}
 }
 
 image_view::~image_view()

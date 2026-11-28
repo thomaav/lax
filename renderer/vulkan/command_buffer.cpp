@@ -109,9 +109,9 @@ void command_buffer::memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFla
 	vkCmdPipelineBarrier2(m_handle, &dependency_info);
 }
 
-void command_buffer::transition_image_layout(image &image, VkImageLayout new_layout, VkPipelineStageFlags2 src_stage,
-                                             VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
-                                             VkAccessFlags2 dst_access)
+void command_buffer::transition_image_layout(const image &image, VkImageLayout old_layout, VkImageLayout new_layout,
+                                             VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
+                                             VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access)
 {
 	const VkImageMemoryBarrier2 image_barrier = {
 		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
@@ -120,7 +120,7 @@ void command_buffer::transition_image_layout(image &image, VkImageLayout new_lay
 		.srcAccessMask = src_access,
 		.dstStageMask = dst_stage,
 		.dstAccessMask = dst_access,
-		.oldLayout = image.m_layout,
+		.oldLayout = old_layout,
 		.newLayout = new_layout,
 		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -139,7 +139,13 @@ void command_buffer::transition_image_layout(image &image, VkImageLayout new_lay
 		.pImageMemoryBarriers = &image_barrier,
 	};
 	vkCmdPipelineBarrier2(m_handle, &dependency_info);
-	image.m_layout = new_layout;
+}
+
+void command_buffer::initialize_image(image &image, VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access)
+{
+	transition_image_layout(image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE,
+	                        VK_ACCESS_2_NONE, dst_stage, dst_access);
+	image.m_initialized = true;
 }
 
 void command_buffer::bind_pipeline(const pipeline &pipeline, VkPipelineBindPoint bind_point)
@@ -186,7 +192,7 @@ void command_buffer::set_texture(u32 binding, const texture &texture, VkPipeline
 	VkDescriptorImageInfo image_info = {};
 	image_info.sampler = texture.m_sampler;
 	image_info.imageView = texture.m_image_view.m_handle;
-	image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+	image_info.imageLayout = VK_IMAGE_LAYOUT_GENERAL;
 
 	VkWriteDescriptorSet write = {};
 	write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;

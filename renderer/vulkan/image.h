@@ -43,7 +43,6 @@ public:
 	void build(VmaAllocator allocator, const image_info &texture_info);
 	void build_external(VkImage handle, VkFormat format, u32 width, u32 height);
 
-	void transition_layout(context &context, VkImageLayout new_layout);
 	void fill(context &context, const void *data, size_t size);
 	void fill_layer(context &context, const void *data, size_t size, u32 layer);
 	void generate_mipmaps(context &context);
@@ -52,7 +51,7 @@ public:
 	VkImage m_handle;
 	image_info m_info;
 	u32 m_mip_levels;
-	VkImageLayout m_layout;
+	bool m_initialized = false;
 
 	/* (TODO, thoave01): Fix external. */
 	bool m_external_image = false;

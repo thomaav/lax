@@ -38,8 +38,7 @@ static std::optional<u32> find_queue_family_with_all_capabilities(VkPhysicalDevi
 	return {};
 }
 
-static bool physical_device_has_required_extensions(VkPhysicalDevice physical_device,
-                                                    std::vector<const char *> required_extensions)
+static bool physical_device_has_extension(VkPhysicalDevice physical_device, const char *extension)
 {
 	u32 device_extension_count = 0;
 	vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &device_extension_count, nullptr);
@@ -48,20 +47,33 @@ static bool physical_device_has_required_extensions(VkPhysicalDevice physical_de
 	vkEnumerateDeviceExtensionProperties(physical_device, nullptr, &device_extension_count,
 	                                     available_device_extensions.data());
 
-	bool available = true;
-	for (auto &extension : required_extensions)
-	{
-		auto v = std::find_if(
-		    available_device_extensions.begin(), available_device_extensions.end(),
-		    [&extension](const auto &availableDeviceExtension)
-		    { return std::string_view{ extension } == std::string_view{ availableDeviceExtension.extensionName }; });
+	return std::any_of(available_device_extensions.begin(), available_device_extensions.end(),
+	                   [extension](const VkExtensionProperties &available)
+	                   { return std::string_view{ extension } == std::string_view{ available.extensionName }; });
+}
 
-		if (v == available_device_extensions.end())
-		{
-			available = false;
-		}
+static bool physical_device_has_required_extensions(VkPhysicalDevice physical_device,
+                                                    const std::vector<const char *> &required_extensions)
+{
+	return std::all_of(required_extensions.begin(), required_extensions.end(), [physical_device](const char *extension)
+	                   { return physical_device_has_extension(physical_device, extension); });
+}
+
+static bool physical_device_supports_unified_image_layouts(VkPhysicalDevice physical_device)
+{
+	if (!physical_device_has_extension(physical_device, VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME))
+	{
+		return false;
 	}
-	return available;
+
+	VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_image_layouts_features = {};
+	unified_image_layouts_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR;
+	VkPhysicalDeviceFeatures2 features = {};
+	features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+	features.pNext = &unified_image_layouts_features;
+	vkGetPhysicalDeviceFeatures2(physical_device, &features);
+
+	return unified_image_layouts_features.unifiedImageLayouts;
 }
 
 namespace vulkan
@@ -165,14 +177,6 @@ void device::create_logical_device()
 	float queue_priority = 1.0f;
 	queue_create_info.pQueuePriorities = &queue_priority;
 
-	VkDeviceCreateInfo device_create_info = {};
-	device_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-	device_create_info.pQueueCreateInfos = &queue_create_info;
-	device_create_info.queueCreateInfoCount = 1;
-	add_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
-	device_create_info.enabledExtensionCount = m_extensions.size();
-	device_create_info.ppEnabledExtensionNames = m_extensions.data();
-
 	/* Core features required by the renderer, all mandatory in Vulkan 1.3. */
 	VkPhysicalDeviceVulkan12Features vulkan12_features = {};
 	vulkan12_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
@@ -183,7 +187,31 @@ void device::create_logical_device()
 	vulkan13_features.pNext = &vulkan12_features;
 	vulkan13_features.synchronization2 = VK_TRUE;
 	vulkan13_features.dynamicRendering = VK_TRUE;
-	device_create_info.pNext = &vulkan13_features;
+	void *features = &vulkan13_features;
+
+	/* The renderer uses VK_IMAGE_LAYOUT_GENERAL everywhere, which is always valid. This extension guarantees it is
+	 * also as fast as the specific layouts. */
+	VkPhysicalDeviceUnifiedImageLayoutsFeaturesKHR unified_image_layouts_features = {};
+	unified_image_layouts_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFIED_IMAGE_LAYOUTS_FEATURES_KHR;
+	unified_image_layouts_features.unifiedImageLayouts = VK_TRUE;
+	m_unified_image_layouts = physical_device_supports_unified_image_layouts(m_physical.m_handle);
+	if (m_unified_image_layouts)
+	{
+		add_extension(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
+		unified_image_layouts_features.pNext = features;
+		features = &unified_image_layouts_features;
+	}
+	logger::info("Unified image layouts %s", m_unified_image_layouts ? "enabled" : "not supported");
+
+	add_extension(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+
+	VkDeviceCreateInfo device_create_info = {};
+	device_create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+	device_create_info.pNext = features;
+	device_create_info.pQueueCreateInfos = &queue_create_info;
+	device_create_info.queueCreateInfoCount = 1;
+	device_create_info.enabledExtensionCount = m_extensions.size();
+	device_create_info.ppEnabledExtensionNames = m_extensions.data();
 
 	VULKAN_ASSERT_SUCCESS(vkCreateDevice(m_physical.m_handle, &device_create_info, nullptr, &m_logical.m_handle));
 }

@@ -41,7 +41,6 @@ void skybox::build(vulkan::context &context)
 	{
 		m_texture.m_image.fill_layer(context, faces[i].m_data.data(), faces[i].m_data.size(), i);
 	}
-	m_texture.m_image.transition_layout(context, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/skybox.vert.spv");
@@ -99,7 +98,6 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model)
 	m_diffuse_texture.m_image.fill(context, m_model->m_meshes[0].m_texture.data(),
 	                               m_model->m_meshes[0].m_texture.size());
 	m_diffuse_texture.m_image.generate_mipmaps(context);
-	m_diffuse_texture.m_image.transition_layout(context, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");

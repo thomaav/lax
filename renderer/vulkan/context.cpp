@@ -104,10 +104,11 @@ void context::end_frame(texture &frame_texture)
 	semaphore &present_semaphore = *m_wsi.m_swapchain.m_present_semaphores[image_index];
 
 	/* Copy the frame to the swapchain. The submission waits for the acquire at the transfer stage, so the first
-	 * barrier on the swapchain image must start there to be ordered after the acquire. */
+	 * barrier on the swapchain image must start there to be ordered after the acquire. Its old contents can be
+	 * discarded since the copy overwrites all of it. */
 	command_buffer.memory_barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
 	                              VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
-	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
 	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_NONE,
 	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
 
@@ -124,9 +125,9 @@ void context::end_frame(texture &frame_texture)
 	copy_info.dstOffset = { 0, 0, 0 };
 	copy_info.extent = { frame_texture.m_image.m_info.m_width, frame_texture.m_image.m_info.m_height, 1 };
 	vkCmdCopyImage(command_buffer.m_handle, frame_texture.m_image.m_handle, VK_IMAGE_LAYOUT_GENERAL,
-	               swapchain_image.m_handle, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy_info);
+	               swapchain_image.m_handle, VK_IMAGE_LAYOUT_GENERAL, 1, &copy_info);
 
-	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+	command_buffer.transition_image_layout(swapchain_image, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
 	                                       VK_PIPELINE_STAGE_2_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
 	                                       VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE);
 	command_buffer.end();

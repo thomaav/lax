@@ -41,6 +41,8 @@ public:
 		VkDevice m_handle = {};
 	} m_logical = {};
 
+	bool m_unified_image_layouts = false;
+
 	void add_extension(const char *extension);
 	void log_info();
 	void build(instance &instance, VkSurfaceKHR surface);

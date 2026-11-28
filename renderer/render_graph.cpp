@@ -117,9 +117,8 @@ void render_graph::execute(vulkan::command_buffer &cmd_buf)
 {
 	for (const auto &[_, render_texture] : m_render_textures)
 	{
-		cmd_buf.transition_image_layout(
-		    render_texture->m_texture->m_image, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE,
-		    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+		cmd_buf.initialize_image(render_texture->m_texture->m_image, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+		                         VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
 	}
 
 	std::vector<std::string_view> names;
