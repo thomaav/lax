@@ -21,7 +21,17 @@ void editor::build_default_settings()
 	m_settings.enable_alpha_to_coverage = true;
 	m_settings.exposure = 0.0f;
 	m_settings.tone_mapper = tone_mapper::aces;
-	m_settings.hdr_color_format = VK_FORMAT_R16G16B16A16_SFLOAT;
+	/* Half the size of RGBA16F, without the alpha and sign bits lit color doesn't need, but rendering to it is optional
+	 * in Vulkan. The grid blends, and the tonemap pass samples it. */
+	VkFormatProperties hdr_format_properties = {};
+	vkGetPhysicalDeviceFormatProperties(m_context.m_device.m_physical.m_handle, VK_FORMAT_B10G11R11_UFLOAT_PACK32,
+	                                    &hdr_format_properties);
+	const VkFormatFeatureFlags hdr_format_features =
+	    VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+	const bool small_hdr_format =
+	    (hdr_format_properties.optimalTilingFeatures & hdr_format_features) == hdr_format_features;
+	m_settings.hdr_color_format = small_hdr_format ? VK_FORMAT_B10G11R11_UFLOAT_PACK32 : VK_FORMAT_R16G16B16A16_SFLOAT;
+	logger::info("HDR color format %s", small_hdr_format ? "B10G11R11_UFLOAT" : "R16G16B16A16_SFLOAT");
 	m_settings.color_format = m_context.m_wsi.m_swapchain.m_format;
 	m_settings.depth_format = VK_FORMAT_D32_SFLOAT;
 
