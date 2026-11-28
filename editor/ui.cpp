@@ -1,5 +1,7 @@
 #include <algorithm>
+#include <cfloat>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 
 // clang-format off
@@ -103,6 +105,7 @@ void ui::generate_frame(const vulkan::texture &viewport_texture)
 	/* Generate UI. */
 	generate_console();
 	generate_scene();
+	generate_properties();
 	generate_settings();
 	generate_debug();
 	generate_viewport();
@@ -136,6 +139,8 @@ void ui::generate_docking()
 		    ImGui::DockBuilderSplitNode(central_node_id, ImGuiDir_Down, 0.15f, nullptr, &central_node_id);
 		ImGuiID dock_left_id =
 		    ImGui::DockBuilderSplitNode(central_node_id, ImGuiDir_Left, 0.15f, nullptr, &central_node_id);
+		ImGuiID dock_left_bottom_id =
+		    ImGui::DockBuilderSplitNode(dock_left_id, ImGuiDir_Down, 0.50f, nullptr, &dock_left_id);
 		ImGuiID dock_right_id =
 		    ImGui::DockBuilderSplitNode(central_node_id, ImGuiDir_Right, 0.15f, nullptr, &central_node_id);
 		ImGuiID dock_right_bottom_id =
@@ -144,6 +149,7 @@ void ui::generate_docking()
 		ImGui::DockBuilderDockWindow("Viewport", central_node_id);
 		ImGui::DockBuilderDockWindow("Console", dock_bottom_id);
 		ImGui::DockBuilderDockWindow("Scene", dock_left_id);
+		ImGui::DockBuilderDockWindow("Properties", dock_left_bottom_id);
 		ImGui::DockBuilderDockWindow("Settings", dock_right_id);
 		ImGui::DockBuilderDockWindow("Debug", dock_right_bottom_id);
 
@@ -167,9 +173,14 @@ void ui::generate_console()
 	ImGui::End();
 }
 
-/* Clicking a light toggles it. Disabled lights are dimmed. */
-static void generate_light_entry(entity e, const char *name, bool &enabled)
+/* The checkbox toggles the light, clicking the name selects it. Disabled lights are dimmed. */
+static void generate_light_entry(entity e, const char *name, bool &enabled, std::optional<u64> &selected_entity)
 {
+	ImGui::PushID((int)e);
+	ImGui::Checkbox("##enabled", &enabled);
+	ImGui::PopID();
+	ImGui::SameLine();
+
 	const bool was_enabled = enabled;
 	if (!was_enabled)
 	{
@@ -177,13 +188,39 @@ static void generate_light_entry(entity e, const char *name, bool &enabled)
 	}
 	char label[64];
 	snprintf(label, sizeof(label), "[e%llu] %s", (unsigned long long)e, name);
-	if (ImGui::Selectable(label))
+	if (ImGui::Selectable(label, selected_entity == e))
 	{
-		enabled = !enabled;
+		selected_entity = e;
 	}
 	if (!was_enabled)
 	{
 		ImGui::PopStyleColor();
+	}
+}
+
+static void generate_light_properties(bool &enabled, glm::vec3 &color, float &intensity)
+{
+	ImGui::Checkbox("Enabled", &enabled);
+	ImGui::ColorEdit3("Color", &color.x);
+	ImGui::DragFloat("Intensity", &intensity, 0.05f, 0.0f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+}
+
+/* Edited as the angles the light comes from, elevation above the horizon and azimuth around it, which are easier to
+ * reason about than the components of a vector. Elevation stops short of straight up or down, where the azimuth would
+ * be lost. */
+static void generate_direction_properties(glm::vec3 &direction)
+{
+	const glm::vec3 towards_light = -glm::normalize(direction);
+	float elevation = glm::degrees(std::asin(glm::clamp(towards_light.y, -1.0f, 1.0f)));
+	float azimuth = glm::degrees(std::atan2(towards_light.z, towards_light.x));
+	bool changed =
+	    ImGui::DragFloat("Elevation", &elevation, 0.5f, -89.0f, 89.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+	changed |= ImGui::DragFloat("Azimuth", &azimuth, 0.5f, -180.0f, 180.0f, "%.1f deg", ImGuiSliderFlags_AlwaysClamp);
+	if (changed)
+	{
+		const float e = glm::radians(elevation);
+		const float a = glm::radians(azimuth);
+		direction = -glm::vec3(std::cos(e) * std::cos(a), std::sin(e), std::cos(e) * std::sin(a));
 	}
 }
 
@@ -207,17 +244,46 @@ void ui::generate_scene()
 			}
 			for (auto &[e, light] : m_editor->m_scene.m_ambient_light_storage)
 			{
-				generate_light_entry(e, "Ambient light", light.m_enabled);
+				generate_light_entry(e, "Ambient light", light.m_enabled, m_selected_entity);
 			}
 			for (auto &[e, light] : m_editor->m_scene.m_directional_light_storage)
 			{
-				generate_light_entry(e, "Directional light", light.m_enabled);
+				generate_light_entry(e, "Directional light", light.m_enabled, m_selected_entity);
 			}
 			for (auto &[e, light] : m_editor->m_scene.m_point_light_storage)
 			{
-				generate_light_entry(e, "Point light", light.m_enabled);
+				generate_light_entry(e, "Point light", light.m_enabled, m_selected_entity);
 			}
 			ImGui::TreePop();
+		}
+	}
+	ImGui::End();
+}
+
+void ui::generate_properties()
+{
+	ImGui::Begin("Properties", nullptr, default_window_flags);
+	if (m_selected_entity.has_value())
+	{
+		const entity e = *m_selected_entity;
+		scene &scene = m_editor->m_scene;
+		if (auto it = scene.m_ambient_light_storage.find(e); it != scene.m_ambient_light_storage.end())
+		{
+			ambient_light &light = it->second;
+			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
+		}
+		else if (auto it = scene.m_directional_light_storage.find(e); it != scene.m_directional_light_storage.end())
+		{
+			directional_light &light = it->second;
+			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
+			generate_direction_properties(light.m_direction);
+		}
+		else if (auto it = scene.m_point_light_storage.find(e); it != scene.m_point_light_storage.end())
+		{
+			point_light &light = it->second;
+			generate_light_properties(light.m_enabled, light.m_color, light.m_intensity);
+			ImGui::DragFloat3("Position", &light.m_position.x, 0.05f);
+			ImGui::DragFloat("Range", &light.m_range, 0.05f, 0.01f, FLT_MAX, "%.2f", ImGuiSliderFlags_AlwaysClamp);
 		}
 	}
 	ImGui::End();

@@ -57,12 +57,15 @@ private:
 	void generate_docking();
 	void generate_console();
 	void generate_scene();
+	void generate_properties();
 	void generate_settings();
 	void generate_debug();
 	void generate_viewport();
 	void update_viewport_texture(const vulkan::texture &viewport_texture);
 
 	editor *m_editor = nullptr;
+	/* The entity whose properties are shown, picked in the scene tree. */
+	std::optional<u64> m_selected_entity = {};
 
 	VkImageView m_viewport_image_view = VK_NULL_HANDLE;
 	VkDescriptorSet m_viewport_descriptor_set = VK_NULL_HANDLE;
