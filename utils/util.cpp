@@ -1,7 +1,7 @@
 #include <cassert>
-#include <cassert>
+#include <cstdarg>
+#include <cstdio>
 #include <random>
-#include <stdarg.h>
 
 #include "util.h"
 

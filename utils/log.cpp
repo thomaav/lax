@@ -1,4 +1,5 @@
-#include <stdarg.h>
+#include <cstdarg>
+#include <cstdio>
 #include <string>
 
 #include "log.h"
