@@ -66,9 +66,35 @@ void skybox::update_material(vulkan::context &context, VkSampleCountFlagBits sam
 	m_pipeline.update(context);
 }
 
-void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSampleCountFlagBits sample_count)
+void mesh_pipelines::build(vulkan::context &context, VkSampleCountFlagBits sample_count)
+{
+	/* Masked materials get their own fragment shader, since a shader that can discard prevents some early depth test
+	 * optimizations even for fragments it keeps. */
+	m_opaque.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
+	m_opaque.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic.frag.spv");
+	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
+	m_masked.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/basic_masked.frag.spv");
+	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked })
+	{
+		pipeline->set_dynamic_cull_mode();
+		pipeline->set_sample_count(sample_count);
+		pipeline->build(context.m_device);
+	}
+}
+
+void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits sample_count)
+{
+	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked })
+	{
+		pipeline->set_sample_count(sample_count);
+		pipeline->update(context);
+	}
+}
+
+void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines)
 {
 	m_model = model;
+	m_pipelines = &pipelines;
 
 	/* Vertex and index buffers. */
 	m_meshes.reserve(m_model->m_meshes.size());
@@ -112,20 +138,6 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, VkSa
 		texture->m_image.fill(context, image.m_data.data(), image.m_data.size());
 		texture->m_image.generate_mipmaps(context);
 	}
-
-	/* Pipelines. Masked materials get their own fragment shader, since a shader that can discard prevents some
-	 * early depth test optimizations even for fragments it keeps. */
-	const char *fragment_shaders[2] = { "bin/assets/shaders/basic.frag.spv",
-		                                "bin/assets/shaders/basic_masked.frag.spv" };
-	for (u32 masked = 0; masked < 2; ++masked)
-	{
-		vulkan::pipeline &pipeline = m_pipelines[masked];
-		pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/basic.vert.spv");
-		pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, fragment_shaders[masked]);
-		pipeline.set_dynamic_cull_mode();
-		pipeline.set_sample_count(sample_count);
-		pipeline.build(context.m_device);
-	}
 }
 
 void static_mesh::draw(vulkan::command_buffer &command_buffer)
@@ -145,7 +157,7 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 				continue;
 			}
 
-			const vulkan::pipeline &pipeline = m_pipelines[masked];
+			const vulkan::pipeline &pipeline = masked ? m_pipelines->m_masked : m_pipelines->m_opaque;
 			if (&pipeline != bound_pipeline)
 			{
 				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
@@ -167,15 +179,6 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 			                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
 			                 /* firstInstance = */ 0);
 		}
-	}
-}
-
-void static_mesh::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)
-{
-	for (vulkan::pipeline &pipeline : m_pipelines)
-	{
-		pipeline.set_sample_count(sample_count);
-		pipeline.update(context);
 	}
 }
 

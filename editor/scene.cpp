@@ -9,10 +9,11 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_camera.build(camera_position, camera_target);
 
 	/* Static mesh objects. */
+	m_mesh_pipelines.build(context, settings.sample_count);
 	ref<assets::model> sponza = make_ref<assets::model>();
 	sponza->load("bin/assets/models/Sponza.glb");
 	ref<static_mesh> sponza_mesh = make_ref<static_mesh>();
-	sponza_mesh->build(context, sponza, settings.sample_count);
+	sponza_mesh->build(context, sponza, m_mesh_pipelines);
 	m_static_mesh_storage[create_entity()] = sponza_mesh;
 
 	/* Skybox object. */
@@ -47,10 +48,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	{
 		m_sample_count = settings.sample_count;
 
-		for (auto &[e, static_mesh] : m_static_mesh_storage)
-		{
-			static_mesh->update_material(context, settings.sample_count);
-		}
+		m_mesh_pipelines.update(context, settings.sample_count);
 		for (auto &[e, skybox] : m_skybox_storage)
 		{
 			skybox->update_material(context, settings.sample_count);

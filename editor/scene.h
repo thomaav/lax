@@ -42,6 +42,7 @@ public:
 
 	entity create_entity();
 
+	mesh_pipelines m_mesh_pipelines = {};
 	estorage<ref<static_mesh>> m_static_mesh_storage = {};
 	estorage<ref<skybox>> m_skybox_storage = {};
 

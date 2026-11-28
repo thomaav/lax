@@ -52,6 +52,23 @@ public:
 	object_uniforms m_uniforms = {};
 };
 
+/* Shared by all static meshes. Cull mode is dynamic, set per material. */
+class mesh_pipelines
+{
+public:
+	mesh_pipelines() = default;
+	~mesh_pipelines() = default;
+
+	mesh_pipelines(const mesh_pipelines &) = delete;
+	mesh_pipelines operator=(const mesh_pipelines &) = delete;
+
+	void build(vulkan::context &context, VkSampleCountFlagBits sample_count);
+	void update(vulkan::context &context, VkSampleCountFlagBits sample_count);
+
+	vulkan::pipeline m_opaque = {};
+	vulkan::pipeline m_masked = {};
+};
+
 class static_mesh : public object
 {
 public:
@@ -61,9 +78,8 @@ public:
 	static_mesh(const static_mesh &) = delete;
 	static_mesh operator=(const static_mesh &) = delete;
 
-	void build(vulkan::context &context, ref<assets::model> model, VkSampleCountFlagBits sample_count);
+	void build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines);
 	void draw(vulkan::command_buffer &command_buffer) override;
-	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	struct gpu_mesh
 	{
@@ -78,8 +94,8 @@ public:
 	std::vector<gpu_mesh> m_meshes = {};
 	/* Indexed like assets::model::m_images. */
 	std::vector<uref<vulkan::texture>> m_textures = {};
-	/* Indexed by [masked]. Cull mode is dynamic, set per material. */
-	vulkan::pipeline m_pipelines[2];
+	/* Owned by the scene. */
+	const mesh_pipelines *m_pipelines = nullptr;
 	/* Places the whole model in the world, on top of each mesh's own transform. */
 	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
 };
