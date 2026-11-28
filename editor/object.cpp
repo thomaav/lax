@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <future>
 
 #include <platform/input.h>
 #include <renderer/vulkan/context.h>
@@ -8,29 +10,38 @@
 
 void skybox::build(vulkan::context &context)
 {
-	/* Load image to get dimensions. */
-	m_asset_image.load("bin/assets/images/skybox/right.jpg");
+	/* Decode all faces in parallel, in cubemap layer order (+X, -X, +Y, -Y, +Z, -Z). */
+	static constexpr const char *face_paths[6] = {
+		"bin/assets/images/skybox/right.jpg", "bin/assets/images/skybox/left.jpg",
+		"bin/assets/images/skybox/top.jpg",   "bin/assets/images/skybox/bottom.jpg",
+		"bin/assets/images/skybox/front.jpg", "bin/assets/images/skybox/back.jpg",
+	};
+	std::array<assets::image, 6> faces = {};
+	{
+		std::array<std::future<void>, 6> loads = {};
+		for (size_t i = 0; i < faces.size(); ++i)
+		{
+			loads[i] = std::async(std::launch::async, [&faces, i]() { faces[i].load(face_paths[i]); });
+		}
+		for (auto &load : loads)
+		{
+			load.wait();
+		}
+	}
+
 	m_texture.build(context, {
 	                             .m_format = VK_FORMAT_R8G8B8A8_SRGB,
-	                             .m_width = (u32)m_asset_image.m_width,
-	                             .m_height = (u32)m_asset_image.m_height,
+	                             .m_width = (u32)faces[0].m_width,
+	                             .m_height = (u32)faces[0].m_height,
 	                             .m_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 	                             .m_layers = 6,
 	                         });
 
 	/* (TODO, thoave01): Add `fill` etc. to texture as well. */
-	m_asset_image.load("bin/assets/images/skybox/right.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 0);
-	m_asset_image.load("bin/assets/images/skybox/left.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 1);
-	m_asset_image.load("bin/assets/images/skybox/top.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 2);
-	m_asset_image.load("bin/assets/images/skybox/bottom.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 3);
-	m_asset_image.load("bin/assets/images/skybox/front.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 4);
-	m_asset_image.load("bin/assets/images/skybox/back.jpg");
-	m_texture.m_image.fill_layer(context, m_asset_image.m_data.data(), m_asset_image.m_data.size(), 5);
+	for (u32 i = 0; i < faces.size(); ++i)
+	{
+		m_texture.m_image.fill_layer(context, faces[i].m_data.data(), faces[i].m_data.size(), i);
+	}
 	m_texture.m_image.transition_layout(context, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
 	/* Pipeline. */

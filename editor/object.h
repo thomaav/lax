@@ -37,7 +37,6 @@ public:
 	void draw(vulkan::command_buffer &command_buffer) override;
 	void update_material(VkSampleCountFlagBits sample_count);
 
-	assets::image m_asset_image = {};
 	vulkan::texture m_texture = {};
 	vulkan::pipeline m_pipeline = {};
 	object_uniforms m_uniforms = {};

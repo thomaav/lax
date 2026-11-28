@@ -62,6 +62,11 @@ target_link_libraries(editor
 )
 target_include_directories(editor PUBLIC ${CMAKE_SOURCE_DIR})
 
+# Image decoding is far too slow unoptimized; always optimize stb, even in Debug builds.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+  set_source_files_properties(${CMAKE_SOURCE_DIR}/assets/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-O2")
+endif()
+
 # Assets: copy everything except shader sources, which are compiled into the same tree below.
 add_custom_target(copy_assets
   COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different
