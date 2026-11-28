@@ -20,9 +20,8 @@ struct scene_uniforms
 {
 	glm::mat4 view;
 	glm::mat4 projection;
-	u32 enable_mipmapping;
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2 + sizeof(u32), "Unexpected scene struct uniform size");
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2, "Unexpected scene struct uniform size");
 
 class scene
 {
@@ -43,6 +42,7 @@ public:
 	entity create_entity();
 
 	mesh_pipelines m_mesh_pipelines = {};
+	vulkan::sampler m_mesh_sampler = {};
 	estorage<ref<static_mesh>> m_static_mesh_storage = {};
 	estorage<ref<skybox>> m_skybox_storage = {};
 
@@ -52,4 +52,5 @@ public:
 private:
 	entity m_entity = 0;
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
+	vulkan::sampler_info m_mesh_sampler_info = {};
 };

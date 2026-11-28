@@ -1,5 +1,10 @@
 #include "scene.h"
 
+static vulkan::sampler_info get_mesh_sampler_info(const settings &settings)
+{
+	return { .m_mipmapping = settings.enable_mipmapping };
+}
+
 void scene::build(vulkan::context &context, const settings &settings)
 {
 	/* Camera. */
@@ -10,10 +15,12 @@ void scene::build(vulkan::context &context, const settings &settings)
 
 	/* Static mesh objects. */
 	m_mesh_pipelines.build(context, settings.sample_count);
+	m_mesh_sampler_info = get_mesh_sampler_info(settings);
+	m_mesh_sampler.build(context.m_device, m_mesh_sampler_info);
 	ref<assets::model> sponza = make_ref<assets::model>();
 	sponza->load("bin/assets/models/Sponza.glb");
 	ref<static_mesh> sponza_mesh = make_ref<static_mesh>();
-	sponza_mesh->build(context, sponza, m_mesh_pipelines);
+	sponza_mesh->build(context, sponza, m_mesh_pipelines, m_mesh_sampler);
 	m_static_mesh_storage[create_entity()] = sponza_mesh;
 
 	/* Skybox object. */
@@ -41,7 +48,6 @@ void scene::update(vulkan::context &context, const settings &settings)
 	/* Update uniforms. */
 	m_uniforms.view = m_camera.m_view;
 	m_uniforms.projection = m_camera.m_projection;
-	m_uniforms.enable_mipmapping = settings.enable_mipmapping;
 
 	/* Update materials. */
 	if (m_sample_count != settings.sample_count)
@@ -55,6 +61,14 @@ void scene::update(vulkan::context &context, const settings &settings)
 		}
 		m_grid_pipeline.set_sample_count(settings.sample_count);
 		m_grid_pipeline.update(context);
+	}
+
+	/* Update samplers. */
+	const vulkan::sampler_info mesh_sampler_info = get_mesh_sampler_info(settings);
+	if (m_mesh_sampler_info != mesh_sampler_info)
+	{
+		m_mesh_sampler_info = mesh_sampler_info;
+		m_mesh_sampler.update(context, m_mesh_sampler_info);
 	}
 }
 

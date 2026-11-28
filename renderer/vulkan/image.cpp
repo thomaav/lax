@@ -229,33 +229,41 @@ sampler::~sampler()
 	}
 }
 
-void sampler::build(device &device)
+void sampler::build(device &device, const sampler_info &info)
 {
 	m_device_handle = device.m_logical.m_handle;
 
 	const bool anisotropy = device.m_sampler_anisotropy;
 	const float max_anisotropy = std::min(16.0f, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
-	VkSamplerCreateInfo sampler_info = {
-		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,      //
-		.pNext = nullptr,                                    //
-		.flags = 0,                                          //
-		.magFilter = VK_FILTER_LINEAR,                       //
-		.minFilter = VK_FILTER_LINEAR,                       //
-		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,         //
-		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
-		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
-		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,      //
-		.mipLodBias = 0.0f,                                  //
-		.anisotropyEnable = anisotropy,                      //
-		.maxAnisotropy = anisotropy ? max_anisotropy : 1.0f, //
-		.compareEnable = VK_FALSE,                           //
-		.compareOp = VK_COMPARE_OP_ALWAYS,                   //
-		.minLod = 0.0f,                                      //
-		.maxLod = VK_LOD_CLAMP_NONE,                         //
-		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,     //
-		.unnormalizedCoordinates = VK_FALSE,                 //
+	const VkSamplerCreateInfo create_info = {
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,         //
+		.pNext = nullptr,                                       //
+		.flags = 0,                                             //
+		.magFilter = VK_FILTER_LINEAR,                          //
+		.minFilter = VK_FILTER_LINEAR,                          //
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,            //
+		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
+		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
+		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
+		.mipLodBias = 0.0f,                                     //
+		.anisotropyEnable = anisotropy,                         //
+		.maxAnisotropy = anisotropy ? max_anisotropy : 1.0f,    //
+		.compareEnable = VK_FALSE,                              //
+		.compareOp = VK_COMPARE_OP_ALWAYS,                      //
+		.minLod = 0.0f,                                         //
+		.maxLod = info.m_mipmapping ? VK_LOD_CLAMP_NONE : 0.0f, //
+		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,        //
+		.unnormalizedCoordinates = VK_FALSE,                    //
 	};
-	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &sampler_info, nullptr, &m_handle));
+	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &create_info, nullptr, &m_handle));
+}
+
+void sampler::update(context &context, const sampler_info &info)
+{
+	context.defer_destroy([device = m_device_handle, handle = m_handle]()
+	                      { vkDestroySampler(device, handle, nullptr); });
+	m_handle = VK_NULL_HANDLE;
+	build(context.m_device, info);
 }
 
 } /* namespace vulkan */

@@ -8,7 +8,6 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
 	mat4 projection;
-	uint enable_mipmapping;
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
 
@@ -21,14 +20,6 @@ layout(push_constant) uniform push_constants_block
 
 void main()
 {
-	vec4 base_color;
-	if (scene_uniforms.enable_mipmapping == 0u)
-	{
-		base_color = textureLod(diffuse, uv, 0);
-	}
-	else
-	{
-		base_color = texture(diffuse, uv);
-	}
+	vec4 base_color = texture(diffuse, uv);
 	out_color = vec4(base_color.rgb * mesh_uniforms.base_color_factor.rgb, 1.0);
 }

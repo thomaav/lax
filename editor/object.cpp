@@ -92,10 +92,11 @@ void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits samp
 	}
 }
 
-void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines)
+void static_mesh::build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines,
+                        const vulkan::sampler &sampler)
 {
 	m_model = model;
-	m_sampler = &context.m_default_sampler;
+	m_sampler = &sampler;
 	m_pipelines = &pipelines;
 
 	/* Vertex and index buffers. */

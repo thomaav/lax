@@ -92,6 +92,14 @@ public:
 	image_view m_image_view = {};
 };
 
+struct sampler_info
+{
+	auto operator<=>(const sampler_info &) const = default;
+
+	/* Without mipmapping, only the base level is sampled. */
+	bool m_mipmapping = true;
+};
+
 class sampler
 {
 public:
@@ -101,8 +109,10 @@ public:
 	sampler(const sampler &) = delete;
 	sampler operator=(const sampler &) = delete;
 
-	/* Linear filtering across mip levels with repeat addressing, anisotropic when the device supports it. */
-	void build(device &device);
+	/* Linear filtering with repeat addressing, anisotropic when the device supports it. */
+	void build(device &device, const sampler_info &info);
+	/* Rebuilds in place, destroying the old sampler once the GPU is done with it. */
+	void update(context &context, const sampler_info &info);
 
 	VkSampler m_handle = VK_NULL_HANDLE;
 

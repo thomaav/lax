@@ -79,7 +79,8 @@ public:
 	static_mesh(const static_mesh &) = delete;
 	static_mesh operator=(const static_mesh &) = delete;
 
-	void build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines);
+	void build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines,
+	           const vulkan::sampler &sampler);
 	void draw(vulkan::command_buffer &command_buffer) override;
 
 	struct gpu_mesh
@@ -95,9 +96,9 @@ public:
 	std::vector<gpu_mesh> m_meshes = {};
 	/* Indexed like assets::model::m_images. */
 	std::vector<uref<vulkan::texture>> m_textures = {};
-	const vulkan::sampler *m_sampler = nullptr;
 	/* Owned by the scene. */
 	const mesh_pipelines *m_pipelines = nullptr;
+	const vulkan::sampler *m_sampler = nullptr;
 	/* Places the whole model in the world, on top of each mesh's own transform. */
 	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
 };
