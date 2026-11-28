@@ -17,10 +17,6 @@ void node::add_child(const ref<object> &child)
 
 void scene::build(vulkan::context &context, const settings &settings)
 {
-	/* Scene uniforms. */
-	m_uniform_buffer =
-	    context.m_resource_allocator.allocate_buffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, sizeof(m_uniforms));
-
 	/* Camera. */
 	const glm::vec3 camera_position = glm::vec3(3.0f, 2.0f, 5.0f);
 	const glm::vec3 camera_target = glm::vec3(0.0f);
@@ -89,11 +85,11 @@ void scene::build(vulkan::context &context, const settings &settings)
 	/* (TODO, thoave01): Updates based on settings, should be part of initialization. */
 	for (auto &[e, static_mesh] : m_static_mesh_storage)
 	{
-		static_mesh->update_material(settings.sample_count);
+		static_mesh->update_material(context, settings.sample_count);
 	}
 	for (auto &[e, skybox] : m_skybox_storage)
 	{
-		skybox->update_material(settings.sample_count);
+		skybox->update_material(context, settings.sample_count);
 	}
 }
 
@@ -106,7 +102,6 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.view = m_camera.m_view;
 	m_uniforms.projection = m_camera.m_projection;
 	m_uniforms.enable_mipmapping = settings.enable_mipmapping;
-	m_uniform_buffer.fill(&m_uniforms, sizeof(m_uniforms));
 
 	/* Update materials. */
 	static u32 prev_sample_count = VK_SAMPLE_COUNT_1_BIT;
@@ -116,16 +111,16 @@ void scene::update(vulkan::context &context, const settings &settings)
 
 		for (auto &[e, static_mesh] : m_static_mesh_storage)
 		{
-			static_mesh->update_material(settings.sample_count);
+			static_mesh->update_material(context, settings.sample_count);
 		}
 		for (auto &[e, skybox] : m_skybox_storage)
 		{
-			skybox->update_material(settings.sample_count);
+			skybox->update_material(context, settings.sample_count);
 		}
 		m_grid.m_pipeline.set_sample_count(settings.sample_count);
-		m_grid.m_pipeline.update();
+		m_grid.m_pipeline.update(context);
 		m_plane.m_pipeline.set_sample_count(settings.sample_count);
-		m_plane.m_pipeline.update();
+		m_plane.m_pipeline.update(context);
 	}
 }
 

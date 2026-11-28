@@ -82,9 +82,7 @@ void device::add_extension(const char *extension)
 
 void device::log_info()
 {
-	VkPhysicalDeviceProperties device_properties;
-	vkGetPhysicalDeviceProperties(m_physical.m_handle, &device_properties);
-	logger::info("Picked physical device %s", device_properties.deviceName);
+	logger::info("Picked physical device %s", m_physical.m_properties.deviceName);
 }
 
 void device::build(instance &instance, VkSurfaceKHR surface)
@@ -145,6 +143,7 @@ void device::find_physical_device(instance &instance, VkSurfaceKHR surface, bool
 			if (suitable)
 			{
 				m_physical.m_handle = physical_devices[i];
+				m_physical.m_properties = device_properties;
 				m_physical.m_queue_family.m_all = *queue_family_index;
 
 				log_info();

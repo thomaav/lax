@@ -64,10 +64,10 @@ void skybox::draw(vulkan::command_buffer &command_buffer)
 	vkCmdDraw(command_buffer.m_handle, 36, 1, /* firstVertex = */ 0, /* firstInstance = */ 0);
 }
 
-void skybox::update_material(VkSampleCountFlagBits sample_count)
+void skybox::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
 	m_pipeline.set_sample_count(sample_count);
-	m_pipeline.update();
+	m_pipeline.update(context);
 }
 
 void static_mesh::build(vulkan::context &context, ref<assets::model> model)
@@ -127,10 +127,10 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 	                 /* firstInstance = */ 0);
 }
 
-void static_mesh::update_material(VkSampleCountFlagBits sample_count)
+void static_mesh::update_material(vulkan::context &context, VkSampleCountFlagBits sample_count)
 {
 	m_pipeline.set_sample_count(sample_count);
-	m_pipeline.update();
+	m_pipeline.update(context);
 }
 
 void camera::build(glm::vec3 position, glm::vec3 target)

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #pragma clang diagnostic push
@@ -10,10 +11,14 @@
 #include <platform/window.h>
 #include <utils/type.h>
 
+#include "command_buffer.h"
 #include "device.h"
+#include "fence.h"
 #include "instance.h"
+#include "linear_allocator.h"
 #include "queue.h"
 #include "resource_allocator.h"
+#include "semaphore.h"
 #include "wsi.h"
 
 namespace vulkan
@@ -22,8 +27,10 @@ namespace vulkan
 class context
 {
 public:
+	static constexpr u32 default_frames_in_flight = 3;
+
 	context() = default;
-	~context() = default;
+	~context();
 
 	context(const context &) = delete;
 	context operator=(const context &) = delete;
@@ -31,10 +38,19 @@ public:
 	void add_instance_extension(const char *extension);
 	void add_device_extension(const char *extension);
 
-	void build();
+	void build(u32 frames_in_flight = default_frames_in_flight);
 
-	command_buffer &begin_frame();
-	void end_frame(texture &frame);
+	void begin_frame();
+	command_buffer &get_command_buffer();
+	void end_frame(texture &frame_texture);
+	u32 get_frames_in_flight() const;
+
+	/* Destroys the resource once the GPU has finished all frames that may be using it. */
+	void defer_destroy(std::function<void()> destroy);
+	template <typename T> void defer_destroy(uref<T> resource)
+	{
+		defer_destroy([resource = ref<T>(std::move(resource))]() mutable { resource.reset(); });
+	}
 
 	glfw_window m_window = {};
 	instance m_instance = {};
@@ -43,12 +59,25 @@ public:
 	queue m_queue = {};
 	resource_allocator m_resource_allocator = {};
 
-	command_pool m_command_pool = {};
-	command_buffer m_command_buffer = {};
-	semaphore m_image_available_semaphore = {};
-	semaphore m_render_finished_semaphore = {};
+	/* For one-off submissions that block until completion, such as uploads. */
+	command_pool m_immediate_command_pool = {};
 
 private:
+	struct frame
+	{
+		command_pool m_command_pool = {};
+		command_buffer m_command_buffer = {};
+		linear_allocator m_uniform_allocator = {};
+		fence m_fence = {};
+		semaphore m_acquire_semaphore = {};
+		std::vector<std::function<void()>> m_deferred_destroys = {};
+	};
+
+	frame &get_current_frame();
+	void run_deferred_destroys(frame &frame);
+
+	std::vector<frame> m_frames = {};
+	u32 m_frame_index = 0;
 };
 
 } /* namespace vulkan */

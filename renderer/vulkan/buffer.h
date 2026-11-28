@@ -27,6 +27,8 @@ public:
 
 	void build(VmaAllocator allocator, VkBufferUsageFlags usage, VkDeviceSize size);
 	void fill(const void *data, size_t size);
+	void *map();
+	void unmap();
 
 	VkBuffer m_handle = {};
 	VkDeviceSize m_size = 0;

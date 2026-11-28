@@ -26,6 +26,7 @@ public:
 	struct
 	{
 		VkPhysicalDevice m_handle = {};
+		VkPhysicalDeviceProperties m_properties = {};
 		struct
 		{
 			std::optional<u32> m_graphics = {}; /* unused */

@@ -2,6 +2,7 @@
 
 #include <utils/util.h>
 
+#include "context.h"
 #include "pipeline.h"
 #include "util.h"
 
@@ -285,11 +286,12 @@ void pipeline::build(device &device)
 	finalize();
 }
 
-void pipeline::update()
+void pipeline::update(context &context)
 {
 	VULKAN_ASSERT_NOT_NULL(m_handle);
 	VULKAN_ASSERT_NOT_NULL(m_device_handle);
-	vkDestroyPipeline(m_device_handle, m_handle, nullptr);
+	context.defer_destroy([device = m_device_handle, handle = m_handle]()
+	                      { vkDestroyPipeline(device, handle, nullptr); });
 	finalize();
 }
 

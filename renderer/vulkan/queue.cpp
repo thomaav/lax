@@ -9,13 +9,14 @@ void queue::build(device &device)
 	vkGetDeviceQueue(device.m_logical.m_handle, *device.m_physical.m_queue_family.m_all, 0, &m_handle);
 }
 
-void queue::submit(command_buffer &command_buffer, semaphore &wait_semaphore, semaphore &signal_semaphore, fence &fence)
+void queue::submit(command_buffer &command_buffer, semaphore &wait_semaphore, VkPipelineStageFlags wait_stage,
+                   semaphore &signal_semaphore, fence &fence)
 {
 	VkSubmitInfo submit_info = {};
 	submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
 	VkSemaphore wait_semaphores[] = { wait_semaphore.m_handle };
-	VkPipelineStageFlags wait_stages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
+	VkPipelineStageFlags wait_stages[] = { wait_stage };
 	if (VK_NULL_HANDLE != wait_semaphore.m_handle)
 	{
 		submit_info.waitSemaphoreCount = 1;

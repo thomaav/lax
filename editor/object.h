@@ -35,7 +35,7 @@ public:
 
 	void build(vulkan::context &context);
 	void draw(vulkan::command_buffer &command_buffer) override;
-	void update_material(VkSampleCountFlagBits sample_count);
+	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	vulkan::texture m_texture = {};
 	vulkan::pipeline m_pipeline = {};
@@ -55,7 +55,7 @@ public:
 
 	void build(vulkan::context &context, ref<assets::model> model);
 	void draw(vulkan::command_buffer &command_buffer) override;
-	void update_material(VkSampleCountFlagBits sample_count);
+	void update_material(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	ref<assets::model> m_model;
 	vulkan::buffer m_vertex_buffer = {};

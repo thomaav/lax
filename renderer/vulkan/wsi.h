@@ -50,6 +50,8 @@ public:
 		std::vector<VkImage> m_vulkan_images = {};
 		std::vector<ref<image>> m_images = {};
 		std::vector<ref<image_view>> m_image_views = {};
+		/* Per image rather than per frame: a present semaphore can only be reused once its image is reacquired. */
+		std::vector<uref<semaphore>> m_present_semaphores = {};
 	} m_swapchain = {};
 
 private:

@@ -55,7 +55,6 @@ public:
 
 	camera m_camera = {};
 	scene_uniforms m_uniforms = {};
-	vulkan::buffer m_uniform_buffer = {};
 	vulkan::pipeline *m_default_pipeline = nullptr;
 
 	entity create_entity();

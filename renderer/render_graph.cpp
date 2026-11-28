@@ -89,6 +89,14 @@ render_graph::render_graph(vulkan::context &context)
 {
 }
 
+render_graph::~render_graph()
+{
+	for (auto &[_, render_texture] : m_render_textures)
+	{
+		m_context.defer_destroy(std::move(render_texture->m_texture));
+	}
+}
+
 void render_graph::reset()
 {
 }
@@ -102,12 +110,18 @@ void render_graph::compile()
 		                                              .m_height = render_texture->m_info.height,
 		                                              .m_usage = render_texture->m_usage,
 		                                              .m_sample_count = render_texture->m_info.sample_count });
-		render_texture->m_texture->m_image.transition_layout(m_context, VK_IMAGE_LAYOUT_GENERAL);
 	}
 }
 
 void render_graph::execute(vulkan::command_buffer &cmd_buf)
 {
+	for (const auto &[_, render_texture] : m_render_textures)
+	{
+		cmd_buf.transition_image_layout(
+		    render_texture->m_texture->m_image, VK_IMAGE_LAYOUT_GENERAL, VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE,
+		    VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+	}
+
 	std::vector<std::string_view> names;
 	names.reserve(m_render_passes.size());
 	for (const auto &[name, _] : m_render_passes)
@@ -116,29 +130,11 @@ void render_graph::execute(vulkan::command_buffer &cmd_buf)
 	}
 	std::sort(names.begin(), names.end());
 
-	VkMemoryBarrier2 global_barrier = {
-		.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
-		.pNext = nullptr,
-		.srcStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-		.srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
-		.dstStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-		.dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-	};
-	VkDependencyInfo dependency_info = {
-		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-		.pNext = nullptr,
-		.dependencyFlags = 0,
-		.memoryBarrierCount = 1,
-		.pMemoryBarriers = &global_barrier,
-		.bufferMemoryBarrierCount = 0,
-		.pBufferMemoryBarriers = nullptr,
-		.imageMemoryBarrierCount = 0,
-		.pImageMemoryBarriers = nullptr,
-	};
-	vkCmdPipelineBarrier2(cmd_buf.m_handle, &dependency_info);
-
 	for (const std::string_view name : names)
 	{
+		cmd_buf.memory_barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+		                       VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+		                       VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
 		m_render_passes[name]->execute(cmd_buf);
 	}
 }

@@ -65,9 +65,19 @@ void buffer::build(VmaAllocator allocator, VkBufferUsageFlags usage, VkDeviceSiz
 
 void buffer::fill(const void *data, size_t size)
 {
+	memcpy(map(), data, size);
+	unmap();
+}
+
+void *buffer::map()
+{
 	void *content = nullptr;
-	vmaMapMemory(m_allocator, m_allocation, &content);
-	memcpy(content, data, size);
+	VULKAN_ASSERT_SUCCESS(vmaMapMemory(m_allocator, m_allocation, &content));
+	return content;
+}
+
+void buffer::unmap()
+{
 	vmaUnmapMemory(m_allocator, m_allocation);
 }
 

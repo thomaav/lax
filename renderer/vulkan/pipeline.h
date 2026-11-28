@@ -17,6 +17,8 @@
 namespace vulkan
 {
 
+class context;
+
 class pipeline_layout
 {
 public:
@@ -60,7 +62,7 @@ public:
 	void set_depth_format(VkFormat format);
 
 	void build(device &device);
-	void update();
+	void update(context &context);
 
 	VkPipeline m_handle = {};
 	pipeline_layout m_pipeline_layout = {};

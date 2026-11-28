@@ -101,13 +101,25 @@ void image::build_external(VkImage handle, VkFormat format, u32 width, u32 heigh
 	m_info.m_width = width;
 	m_info.m_height = height;
 	m_info.m_layers = 1;
+	m_mip_levels = 1;
 	m_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
+VkImageSubresourceRange image::get_subresource_range() const
+{
+	return {
+		.aspectMask = get_aspect_from_format(m_info.m_format),
+		.baseMipLevel = 0,
+		.levelCount = m_mip_levels,
+		.baseArrayLayer = 0,
+		.layerCount = m_info.m_layers,
+	};
 }
 
 void image::transition_layout(context &context, VkImageLayout new_layout)
 {
 	command_buffer command_buffer = {};
-	command_buffer.build(context.m_device, context.m_command_pool);
+	command_buffer.build(context.m_device, context.m_immediate_command_pool);
 	command_buffer.begin();
 	{
 		/* (TODO, thoave01): vkCmdPipelinebarrier2. */
@@ -151,7 +163,7 @@ void image::fill_layer(context &context, const void *data, size_t size, u32 laye
 	staging_buffer.fill(data, size);
 
 	command_buffer command_buffer = {};
-	command_buffer.build(context.m_device, context.m_command_pool);
+	command_buffer.build(context.m_device, context.m_immediate_command_pool);
 	command_buffer.begin();
 	{
 		VkBufferImageCopy region = {};
@@ -194,7 +206,7 @@ void image::generate_mipmaps(context &context)
 	int width = m_info.m_width;
 	int height = m_info.m_height;
 	command_buffer command_buffer = {};
-	command_buffer.build(context.m_device, context.m_command_pool);
+	command_buffer.build(context.m_device, context.m_immediate_command_pool);
 	command_buffer.begin();
 	for (u32 i = 1; i < m_mip_levels; ++i)
 	{

@@ -107,7 +107,7 @@ class render_graph
 {
 public:
 	render_graph(vulkan::context &context);
-	~render_graph() = default;
+	~render_graph();
 
 	render_graph(const render_graph &) = delete;
 	render_graph operator=(const render_graph &) = delete;

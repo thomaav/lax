@@ -98,7 +98,7 @@ void wsi::build_swapchain(device &device)
 	extent.height = std::clamp(extent.height, capabilities.minImageExtent.height, capabilities.maxImageExtent.height);
 
 	/* Swapchain image count. */
-	u32 image_count = capabilities.minImageCount;
+	u32 image_count = capabilities.minImageCount + 1;
 	if (capabilities.maxImageCount > 0 && image_count > capabilities.maxImageCount)
 	{
 		image_count = capabilities.maxImageCount;
@@ -133,6 +133,7 @@ void wsi::build_swapchain(device &device)
 	    vkCreateSwapchainKHR(device.m_logical.m_handle, &create_info, nullptr, &m_swapchain.m_handle));
 
 	/* Release the previous swapchain when recreating. */
+	m_swapchain.m_present_semaphores.clear();
 	m_swapchain.m_image_views.clear();
 	m_swapchain.m_images.clear();
 	m_swapchain.m_vulkan_images.clear();
@@ -164,6 +165,10 @@ void wsi::build_swapchain(device &device)
 			std::unique_ptr<image_view> img_view = std::make_unique<image_view>();
 			img_view->build(*m_swapchain.m_device, *m_swapchain.m_images[i]);
 			m_swapchain.m_image_views.emplace_back(std::move(img_view));
+
+			uref<semaphore> present_semaphore = make_uref<semaphore>();
+			present_semaphore->build(*m_swapchain.m_device);
+			m_swapchain.m_present_semaphores.emplace_back(std::move(present_semaphore));
 		}
 	}
 }

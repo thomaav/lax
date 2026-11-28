@@ -57,8 +57,9 @@ void ui::build(editor &editor)
 	    &m_editor->m_context.m_wsi.m_swapchain.m_images[0]->m_info.m_format;
 	init_info.PipelineRenderingCreateInfo.depthAttachmentFormat = VK_FORMAT_D32_SFLOAT;
 	init_info.PipelineRenderingCreateInfo.stencilAttachmentFormat = VK_FORMAT_UNDEFINED;
+	/* ImGui reuses its per-frame vertex buffers every ImageCount frames. */
 	init_info.MinImageCount = m_editor->m_context.m_wsi.m_swapchain.m_images.size();
-	init_info.ImageCount = m_editor->m_context.m_wsi.m_swapchain.m_images.size();
+	init_info.ImageCount = std::max(init_info.MinImageCount, m_editor->m_context.get_frames_in_flight());
 	init_info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
 	init_info.Allocator = nullptr;
 	init_info.CheckVkResultFn = nullptr;

@@ -47,6 +47,7 @@ public:
 	void fill(context &context, const void *data, size_t size);
 	void fill_layer(context &context, const void *data, size_t size, u32 layer);
 	void generate_mipmaps(context &context);
+	VkImageSubresourceRange get_subresource_range() const;
 
 	VkImage m_handle;
 	image_info m_info;

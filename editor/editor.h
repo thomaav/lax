@@ -15,7 +15,7 @@ class editor
 {
 public:
 	editor() = default;
-	~editor() = default;
+	~editor();
 
 	editor(const editor &) = delete;
 	editor operator=(const editor &) = delete;

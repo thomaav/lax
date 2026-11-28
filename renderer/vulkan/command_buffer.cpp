@@ -1,3 +1,5 @@
+#include <cstring>
+
 #include "command_buffer.h"
 #include "util.h"
 
@@ -54,6 +56,11 @@ void command_buffer::build(device &device, command_pool &command_pool)
 	m_command_pool_handle = command_pool.m_handle;
 }
 
+void command_buffer::set_uniform_allocator(linear_allocator &allocator)
+{
+	m_uniform_allocator = &allocator;
+}
+
 void command_buffer::reset()
 {
 	if (VK_NULL_HANDLE != m_handle)
@@ -66,7 +73,7 @@ void command_buffer::begin()
 {
 	VkCommandBufferBeginInfo begin_info = {};
 	begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-	begin_info.flags = 0;
+	begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
 	begin_info.pInheritanceInfo = nullptr;
 
 	VULKAN_ASSERT_SUCCESS(vkBeginCommandBuffer(m_handle, &begin_info));
@@ -77,8 +84,33 @@ void command_buffer::end()
 	VULKAN_ASSERT_SUCCESS(vkEndCommandBuffer(m_handle));
 }
 
-void command_buffer::transition_image_layout(image &image, VkImageLayout new_layout, VkPipelineStageFlagBits2 src_stage,
-                                             VkAccessFlags2 src_access, VkPipelineStageFlagBits2 dst_stage,
+void command_buffer::memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
+                                    VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access)
+{
+	const VkMemoryBarrier2 barrier = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
+		.pNext = nullptr,
+		.srcStageMask = src_stage,
+		.srcAccessMask = src_access,
+		.dstStageMask = dst_stage,
+		.dstAccessMask = dst_access,
+	};
+	const VkDependencyInfo dependency_info = {
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 1,
+		.pMemoryBarriers = &barrier,
+		.bufferMemoryBarrierCount = 0,
+		.pBufferMemoryBarriers = nullptr,
+		.imageMemoryBarrierCount = 0,
+		.pImageMemoryBarriers = nullptr,
+	};
+	vkCmdPipelineBarrier2(m_handle, &dependency_info);
+}
+
+void command_buffer::transition_image_layout(image &image, VkImageLayout new_layout, VkPipelineStageFlags2 src_stage,
+                                             VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
                                              VkAccessFlags2 dst_access)
 {
 	const VkImageMemoryBarrier2 image_barrier = {
@@ -90,16 +122,10 @@ void command_buffer::transition_image_layout(image &image, VkImageLayout new_lay
 		.dstAccessMask = dst_access,
 		.oldLayout = image.m_layout,
 		.newLayout = new_layout,
-		.srcQueueFamilyIndex = 0,
-		.dstQueueFamilyIndex = 0,
+		.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+		.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
 		.image = image.m_handle,
-		.subresourceRange = {
-			.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-			.baseMipLevel = 0,
-			.levelCount = 1,
-			.baseArrayLayer = 0,
-			.layerCount = 1,
-		},
+		.subresourceRange = image.get_subresource_range(),
 	};
 	const VkDependencyInfo dependency_info = {
 		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
@@ -124,10 +150,24 @@ void command_buffer::bind_pipeline(const pipeline &pipeline, VkPipelineBindPoint
 
 void command_buffer::set_uniform_buffer(u32 binding, const buffer &buffer, VkPipelineBindPoint bind_point)
 {
+	push_uniform_buffer(binding, buffer.m_handle, 0, VK_WHOLE_SIZE, bind_point);
+}
+
+void command_buffer::set_uniform_data(u32 binding, const void *data, VkDeviceSize size, VkPipelineBindPoint bind_point)
+{
+	assert_if(nullptr == m_uniform_allocator, "Command buffer has no uniform allocator");
+	const linear_allocation allocation = m_uniform_allocator->allocate(size);
+	memcpy(allocation.m_data, data, size);
+	push_uniform_buffer(binding, allocation.m_buffer, allocation.m_offset, size, bind_point);
+}
+
+void command_buffer::push_uniform_buffer(u32 binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range,
+                                         VkPipelineBindPoint bind_point)
+{
 	VkDescriptorBufferInfo buffer_info = {};
-	buffer_info.buffer = buffer.m_handle;
-	buffer_info.offset = 0;
-	buffer_info.range = VK_WHOLE_SIZE;
+	buffer_info.buffer = buffer;
+	buffer_info.offset = offset;
+	buffer_info.range = range;
 
 	VkWriteDescriptorSet write = {};
 	write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;

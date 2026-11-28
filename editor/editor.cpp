@@ -30,6 +30,12 @@ void editor::build_default_settings()
 	}
 }
 
+editor::~editor()
+{
+	/* The scene and UI are destroyed before the context, so the GPU must be done with their resources first. */
+	m_context.m_device.wait();
+}
+
 void editor::build()
 {
 	logger::register_logger(&m_logger);
@@ -45,6 +51,7 @@ void editor::build()
 
 void editor::update()
 {
+	m_context.begin_frame();
 	m_ui.generate_frame();
 	m_scene.update(m_context, m_settings);
 }
@@ -148,7 +155,7 @@ void editor::draw()
 				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
 				    {
 					    cmd_buf.bind_pipeline(*m_scene.m_default_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-					    cmd_buf.set_uniform_buffer(0, m_scene.m_uniform_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 
 					    for (auto &[e, static_mesh] : m_scene.m_static_mesh_storage)
 					    {
@@ -168,14 +175,14 @@ void editor::draw()
 						    constexpr VkDeviceSize offset = 0;
 						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_grid.m_vertex_buffer.m_handle,
 						                           &offset);
-						    cmd_buf.set_uniform_buffer(0, m_scene.m_uniform_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, m_scene.m_grid.m_vertex_count, 1, 0, 0);
 
 						    /* Draw plane. */
 						    cmd_buf.bind_pipeline(m_scene.m_plane.m_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdBindVertexBuffers(cmd_buf.m_handle, 0, 1, &m_scene.m_plane.m_vertex_buffer.m_handle,
 						                           &offset);
-						    cmd_buf.set_uniform_buffer(0, m_scene.m_uniform_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, 6, 1, 0, 0);
 					    }
 				    }
@@ -281,10 +288,6 @@ void editor::draw()
 		}
 	}
 	rg.compile();
-
-	vulkan::command_buffer &command_buffer = m_context.begin_frame();
-	{
-		rg.execute(command_buffer);
-	}
+	rg.execute(m_context.get_command_buffer());
 	m_context.end_frame(*rg.get_render_texture("editor_color").m_texture);
 }

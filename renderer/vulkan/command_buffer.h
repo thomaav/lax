@@ -8,6 +8,7 @@
 #include "buffer.h"
 #include "device.h"
 #include "image.h"
+#include "linear_allocator.h"
 #include "pipeline.h"
 
 namespace vulkan
@@ -41,22 +42,33 @@ public:
 	command_buffer operator=(const command_buffer &) = delete;
 
 	void build(device &device, command_pool &command_pool);
+	void set_uniform_allocator(linear_allocator &allocator);
 	void reset();
 	void begin();
 	void end();
-	void transition_image_layout(image &image, VkImageLayout new_layout, VkPipelineStageFlagBits2 src_stage,
-	                             VkAccessFlags2 src_access, VkPipelineStageFlagBits2 dst_stage,
-	                             VkAccessFlags2 dst_access);
+	void memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
+	                    VkAccessFlags2 dst_access);
+	void transition_image_layout(image &image, VkImageLayout new_layout, VkPipelineStageFlags2 src_stage,
+	                             VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access);
 	void bind_pipeline(const pipeline &pipeline, VkPipelineBindPoint bind_point);
 	void set_uniform_buffer(u32 binding, const buffer &buffer, VkPipelineBindPoint bind_point);
+	void set_uniform_data(u32 binding, const void *data, VkDeviceSize size, VkPipelineBindPoint bind_point);
+	template <typename T> void set_uniform_data(u32 binding, const T &data, VkPipelineBindPoint bind_point)
+	{
+		set_uniform_data(binding, &data, sizeof(T), bind_point);
+	}
 	void set_texture(u32 binding, const texture &texture, VkPipelineBindPoint bind_point);
 
 	VkCommandBuffer m_handle = {};
 
 private:
+	void push_uniform_buffer(u32 binding, VkBuffer buffer, VkDeviceSize offset, VkDeviceSize range,
+	                         VkPipelineBindPoint bind_point);
+
 	VkDevice m_device_handle = {};
 	VkCommandPool m_command_pool_handle = {};
 	const pipeline *m_pipeline = nullptr;
+	linear_allocator *m_uniform_allocator = nullptr;
 };
 
 } /* namespace vulkan */
