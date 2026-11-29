@@ -67,12 +67,16 @@ layout(set = 0, binding = 1) uniform sampler2D diffuse;
  * returning them. */
 layout(set = 0, binding = 2) uniform sampler2DArrayShadow sun_shadow_map;
 layout(set = 0, binding = 3) uniform sampler2D normal_map;
+/* Roughness in green and metallic in blue. */
+layout(set = 0, binding = 4) uniform sampler2D metallic_roughness_map;
 
 layout(push_constant) uniform push_constants_block
 {
 	mat4 model;
 	vec4 base_color_factor;
 	float alpha_cutoff;
+	float metallic_factor;
+	float roughness_factor;
 } mesh_uniforms;
 
 /* Placeholders until materials provide these, e.g. from glTF's metallic-roughness textures. */

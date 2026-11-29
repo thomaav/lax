@@ -15,6 +15,7 @@ void add_scene_bindings(vulkan::pipeline &pipeline)
 	pipeline.add_binding(1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 	pipeline.add_binding(2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 	pipeline.add_binding(3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+	pipeline.add_binding(4, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 }
 
 void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
@@ -245,6 +246,8 @@ void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_
 		.model = m_uniforms.model * mesh.m_transform,
 		.base_color_factor = material.m_base_color_factor,
 		.alpha_cutoff = material.m_alpha_cutoff,
+		.metallic_factor = material.m_metallic_factor,
+		.roughness_factor = material.m_roughness_factor,
 	};
 	command_buffer.push_constants(uniforms);
 	constexpr VkDeviceSize offset = 0;
@@ -258,6 +261,8 @@ void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_
 	if (textures == material_textures::all)
 	{
 		command_buffer.set_texture(3, *m_textures[material.m_normal_image], *m_sampler,
+		                           VK_PIPELINE_BIND_POINT_GRAPHICS);
+		command_buffer.set_texture(4, *m_textures[material.m_metallic_roughness_image], *m_sampler,
 		                           VK_PIPELINE_BIND_POINT_GRAPHICS);
 	}
 	vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,

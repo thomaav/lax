@@ -42,6 +42,11 @@ struct material
 	u32 m_base_color_image = 0;
 	/* Index into model::m_images. Directions in tangent space, flat (0, 0, 1) without a normal map. */
 	u32 m_normal_image = 0;
+	/* Index into model::m_images. Roughness in green and metallic in blue, as in glTF. */
+	u32 m_metallic_roughness_image = 0;
+	/* Multiply the metallic-roughness image. */
+	float m_metallic_factor = 1.0f;
+	float m_roughness_factor = 1.0f;
 
 	alpha_mode m_alpha_mode = alpha_mode::opaque;
 	/* With alpha_mode::mask, fragments with a lower base color alpha are discarded. */

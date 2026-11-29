@@ -88,6 +88,9 @@ void model::load_materials(const aiScene *scene, const char *path)
 				                             base_color_factor.a };
 		}
 
+		assimp_material->Get(AI_MATKEY_METALLIC_FACTOR, material.m_metallic_factor);
+		assimp_material->Get(AI_MATKEY_ROUGHNESS_FACTOR, material.m_roughness_factor);
+
 		aiString assimp_alpha_mode = {};
 		if (AI_SUCCESS == assimp_material->Get(AI_MATKEY_GLTF_ALPHAMODE, assimp_alpha_mode))
 		{
@@ -112,10 +115,13 @@ void model::load_materials(const aiScene *scene, const char *path)
 			material.m_double_sided = double_sided != 0;
 		}
 
-		/* glTF treats a missing base color texture as white. A missing normal map points straight out of the
-		 * surface, (0, 0, 1) encoded as (0.5, 0.5, 1). */
+		/* glTF treats a missing base color or metallic-roughness texture as white, leaving only the factors. A missing
+		 * normal map points straight out of the surface, (0, 0, 1) encoded as (0.5, 0.5, 1). */
 		material.m_base_color_image = get_image(assimp_material, aiTextureType_DIFFUSE, true, 0xffffffff);
 		material.m_normal_image = get_image(assimp_material, aiTextureType_NORMALS, false, 0x8080ffff);
+		/* Assimp's glTF importer stores the metallic-roughness texture as aiTextureType_UNKNOWN, see
+		 * AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE. */
+		material.m_metallic_roughness_image = get_image(assimp_material, aiTextureType_UNKNOWN, false, 0xffffffff);
 	}
 }
 
