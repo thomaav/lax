@@ -236,25 +236,28 @@ void sampler::build(device &device, const sampler_info &info)
 	const float max_anisotropy =
 	    std::min(info.m_max_anisotropy, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
 	const bool anisotropy = device.m_sampler_anisotropy && max_anisotropy > 1.0f;
+	/* A border of depth 1, the farthest, which every reference depth is less than or equal to. */
+	const VkSamplerAddressMode address_mode =
+	    info.m_depth_compare ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER : VK_SAMPLER_ADDRESS_MODE_REPEAT;
 	const VkSamplerCreateInfo create_info = {
-		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,         //
-		.pNext = nullptr,                                       //
-		.flags = 0,                                             //
-		.magFilter = VK_FILTER_LINEAR,                          //
-		.minFilter = VK_FILTER_LINEAR,                          //
-		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,            //
-		.addressModeU = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
-		.addressModeV = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
-		.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT,         //
-		.mipLodBias = 0.0f,                                     //
-		.anisotropyEnable = anisotropy,                         //
-		.maxAnisotropy = anisotropy ? max_anisotropy : 1.0f,    //
-		.compareEnable = VK_FALSE,                              //
-		.compareOp = VK_COMPARE_OP_ALWAYS,                      //
-		.minLod = 0.0f,                                         //
-		.maxLod = info.m_mipmapping ? VK_LOD_CLAMP_NONE : 0.0f, //
-		.borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,        //
-		.unnormalizedCoordinates = VK_FALSE,                    //
+		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,                                                              //
+		.pNext = nullptr,                                                                                            //
+		.flags = 0,                                                                                                  //
+		.magFilter = VK_FILTER_LINEAR,                                                                               //
+		.minFilter = VK_FILTER_LINEAR,                                                                               //
+		.mipmapMode = VK_SAMPLER_MIPMAP_MODE_LINEAR,                                                                 //
+		.addressModeU = address_mode,                                                                                //
+		.addressModeV = address_mode,                                                                                //
+		.addressModeW = address_mode,                                                                                //
+		.mipLodBias = 0.0f,                                                                                          //
+		.anisotropyEnable = anisotropy,                                                                              //
+		.maxAnisotropy = anisotropy ? max_anisotropy : 1.0f,                                                         //
+		.compareEnable = info.m_depth_compare,                                                                       //
+		.compareOp = info.m_depth_compare ? VK_COMPARE_OP_LESS_OR_EQUAL : VK_COMPARE_OP_ALWAYS,                      //
+		.minLod = 0.0f,                                                                                              //
+		.maxLod = info.m_mipmapping ? VK_LOD_CLAMP_NONE : 0.0f,                                                      //
+		.borderColor = info.m_depth_compare ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE : VK_BORDER_COLOR_INT_OPAQUE_BLACK, //
+		.unnormalizedCoordinates = VK_FALSE,                                                                         //
 	};
 	VULKAN_ASSERT_SUCCESS(vkCreateSampler(m_device_handle, &create_info, nullptr, &m_handle));
 }

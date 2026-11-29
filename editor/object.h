@@ -28,8 +28,8 @@ struct mesh_uniforms
 static_assert(sizeof(mesh_uniforms) == 4 * 4 * 4 + 4 * 4 + 4, "Unexpected mesh struct uniform size");
 
 /* Gives a pipeline the bindings shared by every pipeline in the scene and shadow passes, whether its shaders use them
- * or not: the pass's uniforms at 0 and a texture per draw at 1. With identical layouts, descriptors pushed once per
- * pass stay bound as pipelines change. */
+ * or not: the pass's uniforms at 0, a texture per draw at 1 and the sun's shadow map at 2. With identical layouts,
+ * descriptors pushed once per pass stay bound as pipelines change. */
 void add_scene_bindings(vulkan::pipeline &pipeline);
 
 class object

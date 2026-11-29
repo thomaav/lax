@@ -64,6 +64,8 @@ struct scene_uniforms
 {
 	glm::mat4 view;
 	glm::mat4 projection;
+	/* From world space to the sun's shadow map, for directional_lights[0]. */
+	glm::mat4 sun_shadow_view_projection;
 	/* World space, w unused. */
 	glm::vec4 camera_position;
 	/* Color times intensity, summed over all enabled ambient lights. */
@@ -76,7 +78,7 @@ struct scene_uniforms
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 2 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights +
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 3 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights +
                                             4 * 4 * 2 * max_point_lights + 4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");
 
@@ -102,6 +104,7 @@ public:
 
 	mesh_pipelines m_mesh_pipelines = {};
 	vulkan::sampler m_mesh_sampler = {};
+	vulkan::sampler m_shadow_sampler = {};
 	estorage<ref<static_mesh>> m_static_mesh_storage = {};
 	estorage<ref<skybox>> m_skybox_storage = {};
 	estorage<ambient_light> m_ambient_light_storage = {};

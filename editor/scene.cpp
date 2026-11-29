@@ -19,6 +19,8 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_mesh_pipelines.build(context, settings.hdr_color_format, settings.sample_count, sun_shadow_map_format);
 	m_mesh_sampler_info = get_mesh_sampler_info(settings);
 	m_mesh_sampler.build(context.m_device, m_mesh_sampler_info);
+	m_shadow_sampler.build(context.m_device,
+	                       { .m_mipmapping = false, .m_max_anisotropy = 1.0f, .m_depth_compare = true });
 	ref<assets::model> sponza = make_ref<assets::model>();
 	sponza->load("bin/assets/models/Sponza.glb");
 	ref<static_mesh> sponza_mesh = make_ref<static_mesh>();
@@ -190,6 +192,7 @@ void scene::update_sun_shadow()
 	const glm::mat4 projection =
 	    glm::orthoRH_ZO(light_min.x, light_max.x, light_min.y, light_max.y, -light_max.z, -light_min.z);
 	m_sun_shadow_view_projection = projection * view;
+	m_uniforms.sun_shadow_view_projection = *m_sun_shadow_view_projection;
 }
 
 entity scene::create_entity()

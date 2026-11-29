@@ -181,6 +181,7 @@ void editor::draw()
 			                                                        .height = m_settings.viewport_height,
 			                                                        .sample_count = m_settings.sample_count,
 			                                                    });
+			render_texture &sun_shadow_map = rp1.add_sampled_texture("sun_shadow_map");
 			rp1.set_execution(
 			    [&, msaa, viewport_color, viewport_resolve,
 			     extent = VkExtent2D{ resolve_info.width, resolve_info.height }](vulkan::command_buffer &cmd_buf)
@@ -241,6 +242,8 @@ void editor::draw()
 					    /* Every pipeline in this pass has the same layout, so the uniforms are pushed once. */
 					    cmd_buf.bind_pipeline(*m_scene.m_default_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 					    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    cmd_buf.set_texture(2, *sun_shadow_map.m_texture, m_scene.m_shadow_sampler,
+					                        VK_PIPELINE_BIND_POINT_GRAPHICS);
 
 					    for (auto &[e, static_mesh] : m_scene.m_static_mesh_storage)
 					    {

@@ -100,6 +100,9 @@ struct sampler_info
 	bool m_mipmapping = true;
 	/* 1 disables anisotropic filtering. Clamped to what the device supports. */
 	float m_max_anisotropy = 16.0f;
+	/* For shadow maps: sampling compares a reference depth against the stored depths, returning the fraction of
+	 * texels that pass, filtered between the four nearest. Outside the image, every comparison passes. */
+	bool m_depth_compare = false;
 };
 
 class sampler

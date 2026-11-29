@@ -13,6 +13,7 @@ void add_scene_bindings(vulkan::pipeline &pipeline)
 {
 	pipeline.add_binding(0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
 	pipeline.add_binding(1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+	pipeline.add_binding(2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 }
 
 void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)

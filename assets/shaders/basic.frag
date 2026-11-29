@@ -39,6 +39,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
 	mat4 projection;
+	mat4 sun_shadow_view_projection;
 	vec4 camera_position;
 	vec4 ambient;
 	uint directional_light_count;
@@ -49,6 +50,8 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
+/* For directional_lights[0]. A comparison sampler, so sampling compares depths instead of returning them. */
+layout(set = 0, binding = 2) uniform sampler2DShadow sun_shadow_map;
 
 layout(push_constant) uniform push_constants_block
 {
@@ -84,6 +87,18 @@ float distance_attenuation(float distance, float range)
 	return window * window / (distance * distance);
 }
 
+/* How much of the sun reaches this point, from 0 in shadow to 1 lit. */
+float sun_shadow()
+{
+	/* The projection is orthographic, so w is 1 and clip space is already normalized device coordinates. */
+	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projection * vec4(position, 1.0)).xyz;
+	/* The shadow pass's viewport is flipped like the scene's, so y = 1 is the top row, v = 0. */
+	const vec2 uv = vec2(light_ndc.x * 0.5 + 0.5, 0.5 - light_ndc.y * 0.5);
+	/* Compares this point's depth from the sun against what the sun saw nearest at uv: lit where it is less or
+	 * equal. The four nearest texels are compared separately, then the results are filtered. */
+	return texture(sun_shadow_map, vec3(uv, light_ndc.z));
+}
+
 lighting_terms compute_lighting(vec3 normal)
 {
 	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
@@ -91,7 +106,8 @@ lighting_terms compute_lighting(vec3 normal)
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
-		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb);
+		const float shadow = i == 0 ? sun_shadow() : 1.0;
+		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)
 	{
