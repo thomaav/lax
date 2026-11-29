@@ -83,8 +83,18 @@ public:
 	uref<vulkan::texture> m_texture = {};
 };
 
+/* How a pass uses a texture: the pipeline stages that touch it, and how. */
+struct render_texture_access
+{
+	render_texture *texture;
+	VkPipelineStageFlags2 stage;
+	VkAccessFlags2 access;
+};
+
 class render_pass
 {
+	friend class render_graph;
+
 public:
 	render_pass(render_graph &rg, std::string_view name);
 	~render_pass() = default;
@@ -100,7 +110,8 @@ public:
 	render_texture &add_color_texture(std::string_view name, const render_texture_info &info);
 	render_texture &add_depth_stencil_texture(std::string_view name, const render_texture_info &info);
 	render_texture &add_resolve_texture(std::string_view name, const render_texture_info &info);
-	render_texture &add_sampled_texture(std::string_view name);
+	render_texture &add_sampled_texture(std::string_view name,
+	                                    VkPipelineStageFlags2 stage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT);
 	render_texture &add_transfer_src_texture(std::string_view name);
 	render_texture &add_transfer_dst_texture(std::string_view name, const render_texture_info &info);
 
@@ -109,13 +120,15 @@ public:
 	const std::string m_name;
 
 private:
+	render_texture &add_texture_access(render_texture &texture, VkImageUsageFlags usage, VkPipelineStageFlags2 stage,
+	                                   VkAccessFlags2 access);
+
 	/* Execution. */
 	render_graph &m_render_graph;
 	std::function<void(vulkan::command_buffer &)> m_execution_function;
 
 	/* Resources. */
-	std::vector<std::string> m_read_textures = {};
-	std::vector<std::string> m_written_textures = {};
+	std::vector<render_texture_access> m_texture_accesses = {};
 };
 
 /* Passes and resources are declared anew every frame, between reset() and compile(). The physical resources behind

@@ -21,68 +21,62 @@ render_buffer &render_pass::add_buffer(std::string_view name)
 	return m_render_graph.get_render_buffer(name);
 }
 
+/* Loads the existing contents, so reads them too. */
 render_texture &render_pass::add_color_texture(std::string_view name)
 {
-	m_read_textures.emplace_back(name);
-	m_written_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name);
-	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-	return rt;
+	return add_texture_access(m_render_graph.get_render_texture(name), VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+	                          VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+	                          VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 }
 
+/* Blending also reads the attachment. */
 render_texture &render_pass::add_color_texture(std::string_view name, const render_texture_info &info)
 {
-	m_written_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-	return rt;
+	return add_texture_access(m_render_graph.get_render_texture(name, info), VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+	                          VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+	                          VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 }
 
+/* Depth is tested and written before and after the fragment shader, depending on whether it can run early. */
 render_texture &render_pass::add_depth_stencil_texture(std::string_view name, const render_texture_info &info)
 {
-	m_written_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	rt.m_usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
-	return rt;
+	return add_texture_access(
+	    m_render_graph.get_render_texture(name, info), VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+	    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+	    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT);
 }
 
+/* Multisample resolves happen in the color attachment output stage, as color attachment writes. */
 render_texture &render_pass::add_resolve_texture(std::string_view name, const render_texture_info &info)
 {
-	m_written_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	rt.m_usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
-	return rt;
+	return add_texture_access(m_render_graph.get_render_texture(name, info), VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
+	                          VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
 }
 
-render_texture &render_pass::add_sampled_texture(std::string_view name)
+render_texture &render_pass::add_sampled_texture(std::string_view name, VkPipelineStageFlags2 stage)
 {
-	m_read_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name);
-	rt.m_usage |= VK_IMAGE_USAGE_SAMPLED_BIT;
-	return rt;
+	return add_texture_access(m_render_graph.get_render_texture(name), VK_IMAGE_USAGE_SAMPLED_BIT, stage,
+	                          VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
 }
 
 render_texture &render_pass::add_transfer_src_texture(std::string_view name)
 {
-	m_read_textures.emplace_back(name);
-
-	render_texture &rt = m_render_graph.get_render_texture(name);
-	rt.m_usage |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-	return rt;
+	return add_texture_access(m_render_graph.get_render_texture(name), VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+	                          VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
 }
 
 render_texture &render_pass::add_transfer_dst_texture(std::string_view name, const render_texture_info &info)
 {
-	m_written_textures.emplace_back(name);
+	return add_texture_access(m_render_graph.get_render_texture(name, info), VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+	                          VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+}
 
-	render_texture &rt = m_render_graph.get_render_texture(name, info);
-	rt.m_usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-	return rt;
+render_texture &render_pass::add_texture_access(render_texture &texture, VkImageUsageFlags usage,
+                                                VkPipelineStageFlags2 stage, VkAccessFlags2 access)
+{
+	texture.m_usage |= usage;
+	m_texture_accesses.push_back({ .texture = &texture, .stage = stage, .access = access });
+	return texture;
 }
 
 void render_pass::set_execution(std::function<void(vulkan::command_buffer &)> f)
