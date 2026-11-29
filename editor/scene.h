@@ -88,7 +88,9 @@ struct scene_uniforms
 	u32 sun_shadow_enabled;
 	/* Whether to tint each cascade a different color, to see where they split. */
 	u32 sun_shadow_cascade_debug;
-	u32 padding[2];
+	/* Whether to light with the normal maps rather than the surface's own normals. */
+	u32 normal_mapping;
+	u32 padding[1];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];

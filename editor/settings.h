@@ -26,6 +26,7 @@ struct settings
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
 	bool enable_alpha_to_coverage;
+	bool enable_normal_mapping;
 	/* In stops, each doubling or halving the light. */
 	float exposure;
 	tone_mapper tone_mapper;

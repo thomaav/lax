@@ -356,6 +356,7 @@ void ui::generate_settings()
 			}
 		}
 		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
+		ImGui::Checkbox("Normal maps", &m_editor->m_settings.enable_normal_mapping);
 		int tone_mapper_selection = (int)m_editor->m_settings.tone_mapper;
 		if (ImGui::Combo("##Tone mapping", &tone_mapper_selection, tone_mappers.data(), tone_mappers.size()))
 		{

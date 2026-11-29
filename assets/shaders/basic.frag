@@ -3,6 +3,8 @@
 layout(location = 0) in vec2 uv;
 layout(location = 1) in vec3 normal_in;
 layout(location = 2) in vec3 position;
+/* Tangent in xyz, the bitangent's sign in w. */
+layout(location = 3) in vec4 tangent_in;
 
 layout(location = 0) out vec4 out_color;
 
@@ -55,6 +57,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint sun_shadow_pcf_radius;
 	uint sun_shadow_enabled;
 	uint sun_shadow_cascade_debug;
+	uint normal_mapping;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -63,6 +66,7 @@ layout(set = 0, binding = 1) uniform sampler2D diffuse;
 /* For directional_lights[0], a layer per cascade. A comparison sampler, so sampling compares depths instead of
  * returning them. */
 layout(set = 0, binding = 2) uniform sampler2DArrayShadow sun_shadow_map;
+layout(set = 0, binding = 3) uniform sampler2D normal_map;
 
 layout(push_constant) uniform push_constants_block
 {
@@ -165,14 +169,17 @@ float sun_shadow(vec3 normal)
 	return mix(lit, next_lit, blend);
 }
 
-lighting_terms compute_lighting(vec3 normal)
+/* Lights with the normal from the normal map. Shadows are looked up off the actual surface, along its geometric
+ * normal: the shadow map holds the triangles, not the bumps. */
+lighting_terms compute_lighting(vec3 normal, vec3 geometric_normal)
 {
 	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
 	lighting_terms lighting = lighting_terms(scene_uniforms.ambient.rgb, vec3(0.0));
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
-		const float shadow = i == 0 && scene_uniforms.sun_shadow_enabled != 0 ? sun_shadow(normal) : 1.0;
+		const float shadow =
+		    i == 0 && scene_uniforms.sun_shadow_enabled != 0 ? sun_shadow(geometric_normal) : 1.0;
 		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)
@@ -209,14 +216,29 @@ void main()
 	}
 #endif
 
-	/* Double sided materials are lit on their back faces too, from the other side. */
-	vec3 normal = normalize(normal_in);
+	/* The tangent frame: tangent along u, bitangent along v, normal out of the surface. Interpolation across the
+	 * triangle shortens these and bends them apart, so they're normalized and the tangent is made perpendicular to the
+	 * normal again. The bitangent follows from the other two, with the tangent's sign saying which way v runs. */
+	vec3 geometric_normal = normalize(normal_in);
+	vec3 tangent = normalize(tangent_in.xyz - geometric_normal * dot(geometric_normal, tangent_in.xyz));
+	vec3 bitangent = cross(geometric_normal, tangent) * tangent_in.w;
+	/* Double sided materials are lit on their back faces too, from the other side. Seen from behind, the surface is
+	 * mirrored, so the whole frame turns around with it. */
 	if (!gl_FrontFacing)
 	{
-		normal = -normal;
+		geometric_normal = -geometric_normal;
+		tangent = -tangent;
+		bitangent = -bitangent;
+	}
+	/* The normal map holds directions in that frame, with each component mapped from -1..1 to 0..1. */
+	vec3 normal = geometric_normal;
+	if (scene_uniforms.normal_mapping != 0)
+	{
+		const vec3 tangent_space_normal = texture(normal_map, uv).xyz * 2.0 - 1.0;
+		normal = normalize(mat3(tangent, bitangent, geometric_normal) * tangent_space_normal);
 	}
 	/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base color. */
-	const lighting_terms lighting = compute_lighting(normal);
+	const lighting_terms lighting = compute_lighting(normal, geometric_normal);
 	vec3 color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
 	if (scene_uniforms.sun_shadow_enabled != 0 && scene_uniforms.sun_shadow_cascade_debug != 0)
 	{

@@ -19,6 +19,7 @@ void editor::build_default_settings()
 	m_settings.enable_grid = false;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
+	m_settings.enable_normal_mapping = true;
 	m_settings.shadow_depth_bias_constant = 0.0f;
 	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.shadow_pcf_radius = 1;
