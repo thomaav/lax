@@ -45,6 +45,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint directional_light_count;
 	uint point_light_count;
 	uint spot_light_count;
+	uint sun_shadow_pcf_radius;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -94,9 +95,21 @@ float sun_shadow()
 	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projection * vec4(position, 1.0)).xyz;
 	/* The shadow pass's viewport is flipped like the scene's, so y = 1 is the top row, v = 0. */
 	const vec2 uv = vec2(light_ndc.x * 0.5 + 0.5, 0.5 - light_ndc.y * 0.5);
-	/* Compares this point's depth from the sun against what the sun saw nearest at uv: lit where it is less or
-	 * equal. The four nearest texels are compared separately, then the results are filtered. */
-	return texture(sun_shadow_map, vec3(uv, light_ndc.z));
+	/* Each tap compares this point's depth from the sun against what the sun saw nearest around uv: lit where it is
+	 * less or equal. The four nearest texels are compared separately, then the results are filtered. Averaging a grid
+	 * of taps, one texel apart, widens the soft edge to a few texels. */
+	const vec2 texel = 1.0 / vec2(textureSize(sun_shadow_map, 0));
+	const int radius = int(scene_uniforms.sun_shadow_pcf_radius);
+	float lit = 0.0;
+	for (int y = -radius; y <= radius; ++y)
+	{
+		for (int x = -radius; x <= radius; ++x)
+		{
+			lit += texture(sun_shadow_map, vec3(uv + vec2(x, y) * texel, light_ndc.z));
+		}
+	}
+	const int width = 2 * radius + 1;
+	return lit / float(width * width);
 }
 
 lighting_terms compute_lighting(vec3 normal)

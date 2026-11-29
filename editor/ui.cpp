@@ -312,6 +312,7 @@ void ui::generate_settings()
 	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
 	static int anisotropy_selection = 4;
 	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
+	static std::vector<const char *> pcf_kernels = { "1x1 PCF", "3x3 PCF", "5x5 PCF" };
 	ImGui::Begin("Settings", nullptr, default_window_flags);
 	{
 		ImGui::Checkbox("Skybox", &m_editor->m_settings.enable_skybox);
@@ -341,6 +342,12 @@ void ui::generate_settings()
 		}
 		ImGui::DragFloat("Exposure", &m_editor->m_settings.exposure, 0.05f, -10.0f, 10.0f, "%+.2f EV",
 		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SeparatorText("Shadows");
+		int pcf_selection = (int)m_editor->m_settings.shadow_pcf_radius;
+		if (ImGui::Combo("##PCF", &pcf_selection, pcf_kernels.data(), pcf_kernels.size()))
+		{
+			m_editor->m_settings.shadow_pcf_radius = (u32)pcf_selection;
+		}
 		ImGui::SeparatorText("Shadow bias");
 		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",
 		                 ImGuiSliderFlags_AlwaysClamp);

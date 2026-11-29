@@ -73,7 +73,8 @@ struct scene_uniforms
 	u32 directional_light_count;
 	u32 point_light_count;
 	u32 spot_light_count;
-	u32 padding;
+	/* Taps from the center in each direction, so (2r + 1)^2 shadow map comparisons. */
+	u32 sun_shadow_pcf_radius;
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
