@@ -91,10 +91,15 @@ void scene::update(vulkan::context &context, const settings &settings)
 		}
 	}
 	m_uniforms.directional_light_count = 0;
+	m_sun_shadow_light.reset();
 	for (const auto &[e, light] : m_directional_light_storage)
 	{
 		if (light.m_enabled && m_uniforms.directional_light_count < max_directional_lights)
 		{
+			if (m_uniforms.directional_light_count == 0)
+			{
+				m_sun_shadow_light = e;
+			}
 			m_uniforms.directional_lights[m_uniforms.directional_light_count++] = {
 				.direction = glm::vec4(-glm::normalize(light.m_direction), 0.0f),
 				.radiance = glm::vec4(light.m_color * light.m_intensity, 0.0f),

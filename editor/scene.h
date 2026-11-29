@@ -102,6 +102,8 @@ public:
 	scene_uniforms m_uniforms = {};
 	/* From world space to the sun's shadow map, for the light in directional_lights[0]. Empty without one. */
 	std::optional<glm::mat4> m_sun_shadow_view_projection = {};
+	/* The light in directional_lights[0], which the shadow map is for. */
+	std::optional<entity> m_sun_shadow_light = {};
 	vulkan::pipeline *m_default_pipeline = nullptr;
 
 	entity create_entity();

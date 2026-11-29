@@ -283,6 +283,17 @@ void ui::generate_properties()
 			{
 				light.m_direction = -towards_light;
 			}
+			if (scene.m_sun_shadow_light == e)
+			{
+				/* Square, filling the space left. Sized by the smaller side so it never overflows: a scrollbar would
+				 * narrow the window, shrinking the image until the scrollbar went away again, every other frame. A
+				 * depth image samples as red only. */
+				ImGui::SeparatorText("Shadow map");
+				const ImVec2 available = ImGui::GetContentRegionAvail();
+				const float shadow_map_size = std::max(std::min(available.x, available.y), 64.0f);
+				ImGui::Image((ImTextureID)m_shadow_map_texture.m_descriptor_set,
+				             ImVec2(shadow_map_size, shadow_map_size));
+			}
 		}
 		else if (auto it = scene.m_point_light_storage.find(e); it != scene.m_point_light_storage.end())
 		{
@@ -414,10 +425,6 @@ void ui::generate_debug()
 			separator = " > ";
 		}
 		ImGui::TextWrapped("%s", pass_order.c_str());
-
-		/* The sun's shadow map, square, as wide as the window. A depth image samples as red only. */
-		const float shadow_map_width = ImGui::GetContentRegionAvail().x;
-		ImGui::Image((ImTextureID)m_shadow_map_texture.m_descriptor_set, ImVec2(shadow_map_width, shadow_map_width));
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
