@@ -21,12 +21,8 @@ void pipeline_layout::add_shader(const shader_module &shader)
 {
 	for (const shader_resource_binding &shader_binding : shader.m_resource_bindings)
 	{
-		if (std::none_of(m_resource_bindings.begin(), m_resource_bindings.end(),
-		                 [&shader_binding](const shader_resource_binding &b)
-		                 { return b.binding == shader_binding.binding; }))
-		{
-			m_resource_bindings.push_back(shader_binding);
-		}
+		assert_if(shader_binding.set != 0, "Only descriptor set index 0 is supported");
+		add_binding(shader_binding.binding, shader_binding.type);
 	}
 
 	m_push_constants_size = std::max(m_push_constants_size, shader.m_push_constants_size);
@@ -34,11 +30,25 @@ void pipeline_layout::add_shader(const shader_module &shader)
 	          max_push_constants_size);
 }
 
+void pipeline_layout::add_binding(u32 binding, VkDescriptorType type)
+{
+	auto existing = std::find_if(m_resource_bindings.begin(), m_resource_bindings.end(),
+	                             [binding](const shader_resource_binding &b) { return b.binding == binding; });
+	if (existing == m_resource_bindings.end())
+	{
+		m_resource_bindings.push_back({ .set = 0, .binding = binding, .type = type });
+		return;
+	}
+	assert_if(existing->type != type, "Binding %u is declared with different descriptor types", binding);
+}
+
 void pipeline_layout::build(device &device)
 {
+	/* Sorted, so layouts with the same bindings are created alike whatever order they were declared in. */
+	std::sort(m_resource_bindings.begin(), m_resource_bindings.end(),
+	          [](const shader_resource_binding &a, const shader_resource_binding &b) { return a.binding < b.binding; });
 	for (const shader_resource_binding &binding : m_resource_bindings)
 	{
-		assert_if(binding.set != 0, "Only descriptor set index 0 is supported");
 		m_dset_layout.add_binding(binding.binding, binding.type, resource_stages);
 	}
 	m_dset_layout.build(device);
@@ -174,6 +184,11 @@ void pipeline::add_shader(const ref<shader_module> &shader)
 	m_shader_modules[shader->m_stage] = shader;
 	m_pipeline_layout.add_shader(*shader);
 	m_stage_create_infos.push_back(shader->get_pipeline_shader_stage_create_info());
+}
+
+void pipeline::add_binding(u32 binding, VkDescriptorType type)
+{
+	m_pipeline_layout.add_binding(binding, type);
 }
 
 void pipeline::set_sample_count(VkSampleCountFlagBits sample_count)

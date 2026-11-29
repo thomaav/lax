@@ -130,14 +130,16 @@ void editor::draw()
 				    if (m_scene.m_sun_shadow_view_projection.has_value())
 				    {
 					    const shadow_uniforms uniforms = { .view_projection = *m_scene.m_sun_shadow_view_projection };
-					    /* The two pipelines' layouts differ, the masked one also has the base color texture, so the
-					     * uniforms are set again after binding each. */
 					    for (const bool masked : { false, true })
 					    {
 						    const vulkan::pipeline &pipeline = masked ? m_scene.m_mesh_pipelines.m_shadow_masked :
 						                                                m_scene.m_mesh_pipelines.m_shadow_opaque;
 						    cmd_buf.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-						    cmd_buf.set_uniform_data(0, uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    if (!masked)
+						    {
+							    /* Stays bound for the masked pipeline, which has the same layout. */
+							    cmd_buf.set_uniform_data(0, uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    }
 						    for (auto &[e, static_mesh] : m_scene.m_static_mesh_storage)
 						    {
 							    static_mesh->draw_shadow(cmd_buf, masked);
@@ -236,6 +238,7 @@ void editor::draw()
 				    /* Render. */
 				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
 				    {
+					    /* Every pipeline in this pass has the same layout, so the uniforms are pushed once. */
 					    cmd_buf.bind_pipeline(*m_scene.m_default_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 					    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 
@@ -254,7 +257,6 @@ void editor::draw()
 					    {
 						    /* Last, since it's blended. */
 						    cmd_buf.bind_pipeline(m_scene.m_grid_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-						    cmd_buf.set_uniform_data(0, m_scene.m_uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
 						    vkCmdDraw(cmd_buf.m_handle, 6, 1, 0, 0);
 					    }
 				    }

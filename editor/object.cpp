@@ -9,6 +9,12 @@
 #include "log.h"
 #include "object.h"
 
+void add_scene_bindings(vulkan::pipeline &pipeline)
+{
+	pipeline.add_binding(0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
+	pipeline.add_binding(1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+}
+
 void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
 {
 	static constexpr const char *face_paths[6] = {
@@ -47,6 +53,7 @@ void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCoun
 	/* Pipeline. */
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/skybox.vert.spv");
 	m_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/skybox.frag.spv");
+	add_scene_bindings(m_pipeline);
 	m_pipeline.set_color_format(color_format);
 	m_pipeline.set_sample_count(sample_count);
 	m_pipeline.build(context.m_device);
@@ -85,6 +92,7 @@ void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSa
 	m_masked_alpha_to_coverage.set_alpha_to_coverage(VK_TRUE);
 	for (vulkan::pipeline *pipeline : { &m_opaque, &m_masked, &m_masked_alpha_to_coverage })
 	{
+		add_scene_bindings(*pipeline);
 		pipeline->set_dynamic_cull_mode();
 		pipeline->set_color_format(color_format);
 		pipeline->set_sample_count(sample_count);
@@ -99,6 +107,7 @@ void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSa
 	                           "bin/assets/shaders/shadow_mask.frag.spv");
 	for (vulkan::pipeline *pipeline : { &m_shadow_opaque, &m_shadow_masked })
 	{
+		add_scene_bindings(*pipeline);
 		pipeline->set_dynamic_cull_mode();
 		pipeline->set_color_format(VK_FORMAT_UNDEFINED);
 		pipeline->set_depth_format(shadow_map_format);

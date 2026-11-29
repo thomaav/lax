@@ -58,6 +58,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	/* Grid. */
 	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/grid.vert.spv");
 	m_grid_pipeline.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/grid.frag.spv");
+	add_scene_bindings(m_grid_pipeline);
 	m_grid_pipeline.set_color_format(settings.hdr_color_format);
 	m_grid_pipeline.set_sample_count(settings.sample_count);
 	m_grid_pipeline.set_cull_mode(VK_CULL_MODE_NONE);

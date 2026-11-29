@@ -29,6 +29,7 @@ public:
 	pipeline_layout operator=(const pipeline_layout &) = delete;
 
 	void add_shader(const shader_module &shader);
+	void add_binding(u32 binding, VkDescriptorType type);
 	void build(device &device);
 
 	/* Resources are visible to all stages, so layouts with the same resources are compatible and descriptors or push
@@ -58,6 +59,9 @@ public:
 
 	void add_shader(device &device, VkShaderStageFlagBits stage, const char *path);
 	void add_shader(const ref<shader_module> &shader);
+	/* Declares a binding the shaders may not use, so that pipelines drawn together can share a layout and the
+	 * descriptors pushed for one stay bound for the next. Must be called before build(). */
+	void add_binding(u32 binding, VkDescriptorType type);
 
 	void set_sample_count(VkSampleCountFlagBits sample_count);
 	void set_topology(VkPrimitiveTopology topology);
