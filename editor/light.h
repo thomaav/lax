@@ -23,6 +23,8 @@ struct directional_light
 	float m_intensity = 1.0f;
 	/* The direction the light travels in. */
 	glm::vec3 m_direction = glm::vec3(0.0f, -1.0f, 0.0f);
+	/* There is one shadow map, for the first enabled light that casts shadows. */
+	bool m_cast_shadows = true;
 };
 
 /* Light emitted equally in all directions from a point, fading with distance. */

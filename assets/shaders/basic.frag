@@ -47,6 +47,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint spot_light_count;
 	uint sun_shadow_pcf_radius;
 	float sun_shadow_normal_offset;
+	uint sun_shadow_enabled;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -123,7 +124,7 @@ lighting_terms compute_lighting(vec3 normal)
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
-		const float shadow = i == 0 ? sun_shadow(normal) : 1.0;
+		const float shadow = i == 0 && scene_uniforms.sun_shadow_enabled != 0 ? sun_shadow(normal) : 1.0;
 		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)

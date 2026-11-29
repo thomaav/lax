@@ -90,20 +90,34 @@ void scene::update(vulkan::context &context, const settings &settings)
 			m_uniforms.ambient += glm::vec4(light.m_color * light.m_intensity, 0.0f);
 		}
 	}
-	m_uniforms.directional_light_count = 0;
+	/* The shadow map is for directional_lights[0], so the first enabled light that casts shadows goes there. */
 	m_sun_shadow_light.reset();
 	for (const auto &[e, light] : m_directional_light_storage)
 	{
-		if (light.m_enabled && m_uniforms.directional_light_count < max_directional_lights)
+		if (light.m_enabled && light.m_cast_shadows)
 		{
-			if (m_uniforms.directional_light_count == 0)
-			{
-				m_sun_shadow_light = e;
-			}
-			m_uniforms.directional_lights[m_uniforms.directional_light_count++] = {
-				.direction = glm::vec4(-glm::normalize(light.m_direction), 0.0f),
-				.radiance = glm::vec4(light.m_color * light.m_intensity, 0.0f),
-			};
+			m_sun_shadow_light = e;
+			break;
+		}
+	}
+	m_uniforms.sun_shadow_enabled = m_sun_shadow_light.has_value();
+	m_uniforms.directional_light_count = 0;
+	auto add_directional_light = [this](const directional_light &light)
+	{
+		m_uniforms.directional_lights[m_uniforms.directional_light_count++] = {
+			.direction = glm::vec4(-glm::normalize(light.m_direction), 0.0f),
+			.radiance = glm::vec4(light.m_color * light.m_intensity, 0.0f),
+		};
+	};
+	if (m_sun_shadow_light.has_value())
+	{
+		add_directional_light(m_directional_light_storage[*m_sun_shadow_light]);
+	}
+	for (const auto &[e, light] : m_directional_light_storage)
+	{
+		if (light.m_enabled && e != m_sun_shadow_light && m_uniforms.directional_light_count < max_directional_lights)
+		{
+			add_directional_light(light);
 		}
 	}
 	m_uniforms.point_light_count = 0;
@@ -164,7 +178,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 void scene::update_sun_shadow(const settings &settings)
 {
 	m_sun_shadow_view_projection.reset();
-	if (m_uniforms.directional_light_count == 0 || m_static_mesh_storage.empty())
+	if (!m_sun_shadow_light.has_value() || m_static_mesh_storage.empty())
 	{
 		return;
 	}

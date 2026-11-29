@@ -76,7 +76,9 @@ struct scene_uniforms
 	u32 sun_shadow_pcf_radius;
 	/* World space distance to move a point along its normal before looking it up in the shadow map. */
 	float sun_shadow_normal_offset;
-	u32 padding[3];
+	/* Whether directional_lights[0] has a shadow map. */
+	u32 sun_shadow_enabled;
+	u32 padding[2];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];

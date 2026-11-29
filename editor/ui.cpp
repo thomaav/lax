@@ -283,6 +283,11 @@ void ui::generate_properties()
 			{
 				light.m_direction = -towards_light;
 			}
+			ImGui::Checkbox("Cast shadows", &light.m_cast_shadows);
+			if (light.m_enabled && light.m_cast_shadows && scene.m_sun_shadow_light != e)
+			{
+				ImGui::TextDisabled("Only one directional light casts shadows");
+			}
 			if (scene.m_sun_shadow_light == e)
 			{
 				/* Square, filling the space left. Sized by the smaller side so it never overflows: a scrollbar would
