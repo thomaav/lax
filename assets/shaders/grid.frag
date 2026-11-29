@@ -26,7 +26,15 @@ float pristine_grid(vec2 uv)
 	return mix(grid.x, 1.0f, grid.y);
 }
 
+/* Must match encode_for_resolve() in basic.frag, see decode_after_resolve() in tonemap.frag. Blending then happens
+ * between encoded colors, which is close enough for the grid's dim colors. */
+vec3 encode_for_resolve(vec3 color)
+{
+	return color / (1.0 + max(color.r, max(color.g, color.b)));
+}
+
 void main()
 {
-	out_color = mix(background_color, line_color, pristine_grid(grid_uv));
+	const vec4 color = mix(background_color, line_color, pristine_grid(grid_uv));
+	out_color = vec4(encode_for_resolve(color.rgb), color.a);
 }

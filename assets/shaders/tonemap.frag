@@ -15,6 +15,14 @@ layout(push_constant) uniform push_constants_block
 	uint tone_mapper;
 } tonemap_uniforms;
 
+/* The scene is written compressed into 0-1 by encode_for_resolve(), so that the MSAA resolve averages samples roughly
+ * as they will look after tone mapping: averaged as HDR, one very bright sample outweighs the others, and an edge
+ * pixel only partly covering a highlight turns as bright as the highlight. This undoes it exactly. */
+vec3 decode_after_resolve(vec3 color)
+{
+	return color / max(1.0 - max(color.r, max(color.g, color.b)), 0.0001);
+}
+
 /* x / (1 + x) maps 0-infinity onto 0-1. Dark values are almost unchanged, bright ones are compressed more and more, but
  * nothing ever reaches white. Applied per channel, bright colors also lose saturation. */
 vec3 reinhard(vec3 color)
@@ -42,7 +50,7 @@ vec3 aces(vec3 color)
 void main()
 {
 	/* Both images have the same size, so each pixel reads exactly its own texel. */
-	vec3 color = texelFetch(hdr_color, ivec2(gl_FragCoord.xy), 0).rgb * tonemap_uniforms.exposure;
+	vec3 color = decode_after_resolve(texelFetch(hdr_color, ivec2(gl_FragCoord.xy), 0).rgb) * tonemap_uniforms.exposure;
 	switch (tonemap_uniforms.tone_mapper)
 	{
 	case TONE_MAPPER_REINHARD:

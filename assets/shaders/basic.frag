@@ -183,6 +183,13 @@ vec3 shade_light(surface surface, vec3 view_direction, vec3 light_direction, vec
 	return (surface.diffuse_color / PI + specular) * radiance * n_dot_l;
 }
 
+/* Compresses the HDR color into 0-1 before the MSAA resolve averages it, see decode_after_resolve() in tonemap.frag.
+ * Dividing all channels by the same amount keeps the hue. */
+vec3 encode_for_resolve(vec3 color)
+{
+	return color / (1.0 + max(color.r, max(color.g, color.b)));
+}
+
 vec3 srgb_to_linear(vec3 color)
 {
 	return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), greaterThan(color, vec3(0.04045)));
@@ -411,6 +418,7 @@ void main()
 		const vec3 next_tint = cascade + 1 < SUN_SHADOW_CASCADE_COUNT ? tints[cascade + 1] : vec3(1.0);
 		color *= mix(tint, next_tint, blend);
 	}
+	color = encode_for_resolve(color);
 
 #if defined(ALPHA_TO_COVERAGE)
 	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */
