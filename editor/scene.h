@@ -24,7 +24,6 @@ static constexpr u32 max_point_lights = 16;
 static constexpr u32 max_spot_lights = 16;
 
 static constexpr VkFormat sun_shadow_map_format = VK_FORMAT_D32_SFLOAT;
-static constexpr u32 sun_shadow_map_size = 2048;
 
 /* Laid out to match std140, for shadow.vert. */
 struct shadow_uniforms

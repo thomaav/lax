@@ -34,6 +34,8 @@ struct settings
 	float shadow_depth_bias_slope;
 	/* Shadow filtering, see scene_uniforms::sun_shadow_pcf_radius. */
 	u32 shadow_pcf_radius;
+	/* Width and height of the sun's shadow map. */
+	u32 shadow_map_size;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;

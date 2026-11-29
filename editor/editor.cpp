@@ -22,6 +22,7 @@ void editor::build_default_settings()
 	m_settings.shadow_depth_bias_constant = 0.0f;
 	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.shadow_pcf_radius = 1;
+	m_settings.shadow_map_size = 2048;
 	m_settings.exposure = 0.0f;
 	m_settings.tone_mapper = tone_mapper::aces;
 	/* Half the size of RGBA16F, without the alpha and sign bits lit color doesn't need, but rendering to it is optional
@@ -90,16 +91,16 @@ void editor::draw()
 			render_texture &shadow_map =
 			    sun_shadow.add_depth_stencil_texture("sun_shadow_map", {
 			                                                               .format = sun_shadow_map_format,
-			                                                               .width = sun_shadow_map_size,
-			                                                               .height = sun_shadow_map_size,
+			                                                               .width = m_settings.shadow_map_size,
+			                                                               .height = m_settings.shadow_map_size,
 			                                                           });
 			sun_shadow.set_execution(
-			    [&](vulkan::command_buffer &cmd_buf)
+			    [&, map_size = m_settings.shadow_map_size](vulkan::command_buffer &cmd_buf)
 			    {
 				    /* Flipped like the scene's viewport, so triangles keep their winding for culling. */
-				    const float size = (float)sun_shadow_map_size;
+				    const float size = (float)map_size;
 				    VkViewport viewport = { 0.0f, size, size, -size, 0.0f, 1.0f };
-				    VkRect2D scissor = { { 0, 0 }, { sun_shadow_map_size, sun_shadow_map_size } };
+				    VkRect2D scissor = { { 0, 0 }, { map_size, map_size } };
 				    vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
 				    vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
 
@@ -118,16 +119,16 @@ void editor::draw()
 					    .clearValue = clear_depth,                                //
 				    };
 				    const VkRenderingInfo rendering_info = {
-					    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,                                //
-					    .pNext = nullptr,                                                         //
-					    .flags = 0,                                                               //
-					    .renderArea = { { 0, 0 }, { sun_shadow_map_size, sun_shadow_map_size } }, //
-					    .layerCount = 1,                                                          //
-					    .viewMask = 0,                                                            //
-					    .colorAttachmentCount = 0,                                                //
-					    .pColorAttachments = nullptr,                                             //
-					    .pDepthAttachment = &depth_attachment,                                    //
-					    .pStencilAttachment = nullptr,                                            //
+					    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,          //
+					    .pNext = nullptr,                                   //
+					    .flags = 0,                                         //
+					    .renderArea = { { 0, 0 }, { map_size, map_size } }, //
+					    .layerCount = 1,                                    //
+					    .viewMask = 0,                                      //
+					    .colorAttachmentCount = 0,                          //
+					    .pColorAttachments = nullptr,                       //
+					    .pDepthAttachment = &depth_attachment,              //
+					    .pStencilAttachment = nullptr,                      //
 				    };
 				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
 				    if (m_scene.m_sun_shadow_view_projection.has_value())

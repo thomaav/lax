@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
@@ -313,6 +314,8 @@ void ui::generate_settings()
 	static int anisotropy_selection = 4;
 	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
 	static std::vector<const char *> pcf_kernels = { "1x1 PCF", "3x3 PCF", "5x5 PCF" };
+	static std::vector<const char *> shadow_map_sizes = { "1024x1024 shadows", "2048x2048 shadows",
+		                                                  "4096x4096 shadows" };
 	ImGui::Begin("Settings", nullptr, default_window_flags);
 	{
 		ImGui::Checkbox("Skybox", &m_editor->m_settings.enable_skybox);
@@ -347,6 +350,13 @@ void ui::generate_settings()
 		if (ImGui::Combo("##PCF", &pcf_selection, pcf_kernels.data(), pcf_kernels.size()))
 		{
 			m_editor->m_settings.shadow_pcf_radius = (u32)pcf_selection;
+		}
+		/* Powers of two from 1024. */
+		int shadow_map_size_selection = std::countr_zero(m_editor->m_settings.shadow_map_size) - 10;
+		if (ImGui::Combo("##Shadow map size", &shadow_map_size_selection, shadow_map_sizes.data(),
+		                 shadow_map_sizes.size()))
+		{
+			m_editor->m_settings.shadow_map_size = 1024u << shadow_map_size_selection;
 		}
 		ImGui::SeparatorText("Shadow bias");
 		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",
