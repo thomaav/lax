@@ -326,8 +326,9 @@ void ui::generate_properties()
 
 void ui::generate_settings()
 {
-	static std::vector<const char *> sample_counts = { "1xMSAA", "4xMSAA" };
-	static int sample_count_selection = 1;
+	/* Indexed by the sample count's bit, VK_SAMPLE_COUNT_1_BIT to VK_SAMPLE_COUNT_64_BIT. */
+	static constexpr const char *sample_count_labels[] = { "1xMSAA",  "2xMSAA",  "4xMSAA", "8xMSAA",
+		                                                   "16xMSAA", "32xMSAA", "64xMSAA" };
 	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
 	static int anisotropy_selection = 4;
 	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
@@ -346,17 +347,29 @@ void ui::generate_settings()
 			m_editor->m_settings.max_anisotropy = (float)(1 << anisotropy_selection);
 		}
 		ImGui::Checkbox("Enable grid", &m_editor->m_settings.enable_grid);
-		if (ImGui::Combo("##MSAA", &sample_count_selection, sample_counts.data(), sample_counts.size()))
+		/* The scene pass renders color and depth with the same sample count, so both must support it. */
+		const VkPhysicalDeviceLimits &limits = m_editor->m_context.m_device.m_physical.m_properties.limits;
+		const VkSampleCountFlags supported_sample_counts =
+		    limits.framebufferColorSampleCounts & limits.framebufferDepthSampleCounts;
+		std::vector<const char *> sample_count_names = {};
+		std::vector<VkSampleCountFlagBits> sample_count_values = {};
+		int sample_count_selection = 0;
+		for (u32 i = 0; i < std::size(sample_count_labels); ++i)
 		{
-			switch (sample_count_selection)
+			const VkSampleCountFlagBits sample_count = (VkSampleCountFlagBits)(1u << i);
+			if (supported_sample_counts & sample_count)
 			{
-			case 0:
-				m_editor->m_settings.sample_count = VK_SAMPLE_COUNT_1_BIT;
-				break;
-			case 1:
-				m_editor->m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
-				break;
+				if (sample_count == m_editor->m_settings.sample_count)
+				{
+					sample_count_selection = (int)sample_count_values.size();
+				}
+				sample_count_names.push_back(sample_count_labels[i]);
+				sample_count_values.push_back(sample_count);
 			}
+		}
+		if (ImGui::Combo("##MSAA", &sample_count_selection, sample_count_names.data(), sample_count_names.size()))
+		{
+			m_editor->m_settings.sample_count = sample_count_values[sample_count_selection];
 		}
 		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
 		ImGui::Checkbox("Normal maps", &m_editor->m_settings.enable_normal_mapping);
