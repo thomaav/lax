@@ -144,6 +144,14 @@ public:
 	{
 		return m_position;
 	}
+	float get_near() const
+	{
+		return m_near;
+	}
+	float get_far() const
+	{
+		return m_far;
+	}
 
 	glm::mat4 m_view;
 	glm::mat4 m_projection;

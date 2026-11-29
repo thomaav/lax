@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <optional>
 #include <unordered_map>
 
@@ -24,6 +25,8 @@ static constexpr u32 max_point_lights = 16;
 static constexpr u32 max_spot_lights = 16;
 
 static constexpr VkFormat sun_shadow_map_format = VK_FORMAT_D32_SFLOAT;
+/* Must match SUN_SHADOW_CASCADE_COUNT in the shaders. */
+static constexpr u32 sun_shadow_cascade_count = 4;
 
 /* Laid out to match std140, for shadow.vert. */
 struct shadow_uniforms
@@ -63,27 +66,30 @@ struct scene_uniforms
 {
 	glm::mat4 view;
 	glm::mat4 projection;
-	/* From world space to the sun's shadow map, for directional_lights[0]. */
-	glm::mat4 sun_shadow_view_projection;
+	/* From world space to each of the sun's shadow cascades, for directional_lights[0]. */
+	glm::mat4 sun_shadow_view_projections[sun_shadow_cascade_count];
 	/* World space, w unused. */
 	glm::vec4 camera_position;
 	/* Color times intensity, summed over all enabled ambient lights. */
 	glm::vec4 ambient;
+	/* Distance along the camera's view direction where each cascade ends. */
+	glm::vec4 sun_shadow_cascade_splits;
+	/* Per cascade, the world space distance to move a point along its normal before looking it up in the shadow map.
+	 */
+	glm::vec4 sun_shadow_normal_offsets;
 	u32 directional_light_count;
 	u32 point_light_count;
 	u32 spot_light_count;
 	/* Taps from the center in each direction, so (2r + 1)^2 shadow map comparisons. */
 	u32 sun_shadow_pcf_radius;
-	/* World space distance to move a point along its normal before looking it up in the shadow map. */
-	float sun_shadow_normal_offset;
 	/* Whether directional_lights[0] has a shadow map. */
 	u32 sun_shadow_enabled;
-	u32 padding[2];
+	u32 padding[3];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 3 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 +
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * (2 + sun_shadow_cascade_count) + 4 * 4 * 4 + 4 * 4 * 2 +
                                             4 * 4 * 2 * max_directional_lights + 4 * 4 * 2 * max_point_lights +
                                             4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");
@@ -102,8 +108,9 @@ public:
 
 	camera m_camera = {};
 	scene_uniforms m_uniforms = {};
-	/* From world space to the sun's shadow map, for the light in directional_lights[0]. Empty without one. */
-	std::optional<glm::mat4> m_sun_shadow_view_projection = {};
+	/* From world space to each of the sun's shadow cascades, for the light in directional_lights[0]. Empty without
+	 * one. */
+	std::optional<std::array<glm::mat4, sun_shadow_cascade_count>> m_sun_shadow_view_projections = {};
 	/* The light in directional_lights[0], which the shadow map is for. */
 	std::optional<entity> m_sun_shadow_light = {};
 	vulkan::pipeline *m_default_pipeline = nullptr;

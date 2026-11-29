@@ -68,7 +68,7 @@ private:
 	void generate_settings();
 	void generate_debug();
 	void generate_viewport();
-	void update_texture(ui_texture &ui_texture, const vulkan::texture &texture);
+	void update_texture(ui_texture &ui_texture, const vulkan::image_view &image_view);
 
 	editor *m_editor = nullptr;
 	/* The entity whose properties are shown, picked in the scene tree. */

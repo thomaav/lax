@@ -94,8 +94,8 @@ void ui::build(editor &editor)
 void ui::generate_frame(const vulkan::texture &viewport_texture, const vulkan::texture &shadow_map_texture)
 {
 	assert_if(nullptr == m_editor, "UI has no editor reference");
-	update_texture(m_viewport_texture, viewport_texture);
-	update_texture(m_shadow_map_texture, shadow_map_texture);
+	update_texture(m_viewport_texture, viewport_texture.m_image_view);
+	update_texture(m_shadow_map_texture, *shadow_map_texture.m_layer_views[0]);
 
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -375,6 +375,10 @@ void ui::generate_settings()
 		{
 			m_editor->m_settings.shadow_map_size = 1024u << shadow_map_size_selection;
 		}
+		ImGui::DragFloat("Distance", &m_editor->m_settings.shadow_distance, 0.5f, 1.0f, 256.0f, "%.1f m",
+		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::DragFloat("Split", &m_editor->m_settings.shadow_cascade_split_lambda, 0.01f, 0.0f, 1.0f, "%.2f",
+		                 ImGuiSliderFlags_AlwaysClamp);
 		ImGui::SeparatorText("Shadow bias");
 		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",
 		                 ImGuiSliderFlags_AlwaysClamp);
@@ -493,9 +497,9 @@ void ui::generate_viewport()
 	ImGui::PopStyleVar();
 }
 
-void ui::update_texture(ui_texture &ui_texture, const vulkan::texture &texture)
+void ui::update_texture(ui_texture &ui_texture, const vulkan::image_view &image_view)
 {
-	if (texture.m_image_view.m_handle == ui_texture.m_image_view)
+	if (image_view.m_handle == ui_texture.m_image_view)
 	{
 		return;
 	}
@@ -505,7 +509,7 @@ void ui::update_texture(ui_texture &ui_texture, const vulkan::texture &texture)
 		m_editor->m_context.defer_destroy([descriptor_set = ui_texture.m_descriptor_set]()
 		                                  { ImGui_ImplVulkan_RemoveTexture(descriptor_set); });
 	}
-	ui_texture.m_image_view = texture.m_image_view.m_handle;
+	ui_texture.m_image_view = image_view.m_handle;
 	ui_texture.m_descriptor_set = ImGui_ImplVulkan_AddTexture(m_editor->m_context.m_default_sampler.m_handle,
 	                                                          ui_texture.m_image_view, VK_IMAGE_LAYOUT_GENERAL);
 }

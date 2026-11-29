@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <limits>
 
 #include "scene.h"
@@ -177,7 +178,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 
 void scene::update_sun_shadow(const settings &settings)
 {
-	m_sun_shadow_view_projection.reset();
+	m_sun_shadow_view_projections.reset();
 	if (!m_sun_shadow_light.has_value() || m_static_mesh_storage.empty())
 	{
 		return;
@@ -189,10 +190,10 @@ void scene::update_sun_shadow(const settings &settings)
 	const glm::vec3 up = std::abs(towards_light.y) > 0.999f ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
 	const glm::mat4 view = glm::lookAt(glm::vec3(0.0f), -towards_light, up);
 
-	/* Fit the projection tightly around every mesh's bounding box, as seen by the light, so the whole scene casts
-	 * shadows and no resolution is spent on empty space. */
-	glm::vec3 light_min = glm::vec3(std::numeric_limits<float>::max());
-	glm::vec3 light_max = glm::vec3(std::numeric_limits<float>::lowest());
+	/* Every mesh's bounding box, as seen by the light. Each cascade's depth range covers all of it, so anything
+	 * between the sun and a cascade's part of the view casts shadows into it. */
+	glm::vec3 scene_min = glm::vec3(std::numeric_limits<float>::max());
+	glm::vec3 scene_max = glm::vec3(std::numeric_limits<float>::lowest());
 	for (const auto &[e, static_mesh] : m_static_mesh_storage)
 	{
 		const glm::mat4 model_to_light = view * static_mesh->m_uniforms.model;
@@ -203,23 +204,74 @@ void scene::update_sun_shadow(const settings &settings)
 			              corner & 2 ? static_mesh->m_bounds_max.y : static_mesh->m_bounds_min.y,
 			              corner & 4 ? static_mesh->m_bounds_max.z : static_mesh->m_bounds_min.z);
 			const glm::vec3 light_position = glm::vec3(model_to_light * glm::vec4(position, 1.0f));
-			light_min = glm::min(light_min, light_position);
-			light_max = glm::max(light_max, light_position);
+			scene_min = glm::min(scene_min, light_position);
+			scene_max = glm::max(scene_max, light_position);
 		}
 	}
 
-	/* The view looks down -z, so the nearest point has the largest z. */
-	const glm::mat4 projection =
-	    glm::orthoRH_ZO(light_min.x, light_max.x, light_min.y, light_max.y, -light_max.z, -light_min.z);
-	m_sun_shadow_view_projection = projection * view;
-	m_uniforms.sun_shadow_view_projection = *m_sun_shadow_view_projection;
+	/* The camera's view frustum in world space: its corners in normalized device coordinates, transformed back. Each
+	 * edge runs from a corner on the near plane to one on the far plane. */
+	const glm::mat4 inverse_view_projection = glm::inverse(m_camera.m_projection * m_camera.m_view);
+	std::array<glm::vec3, 4> near_corners = {};
+	std::array<glm::vec3, 4> far_corners = {};
+	for (u32 corner = 0; corner < 4; ++corner)
+	{
+		const glm::vec2 ndc = glm::vec2(corner & 1 ? 1.0f : -1.0f, corner & 2 ? 1.0f : -1.0f);
+		const glm::vec4 near_corner = inverse_view_projection * glm::vec4(ndc, 0.0f, 1.0f);
+		const glm::vec4 far_corner = inverse_view_projection * glm::vec4(ndc, 1.0f, 1.0f);
+		near_corners[corner] = glm::vec3(near_corner) / near_corner.w;
+		far_corners[corner] = glm::vec3(far_corner) / far_corner.w;
+	}
 
-	/* One shadow map texel's width in world space, the larger if the fitted box isn't square. Wider PCF kernels
-	 * compare against texels farther from the point, so they need a larger offset. */
-	const float texel_size =
-	    std::max(light_max.x - light_min.x, light_max.y - light_min.y) / (float)settings.shadow_map_size;
-	m_uniforms.sun_shadow_normal_offset =
-	    settings.shadow_normal_offset * texel_size * (float)(settings.shadow_pcf_radius + 1);
+	/* Split the frustum by distance from the camera, up to the shadow distance. Perspective makes things shrink with
+	 * distance, so even splits waste resolution far away, while splits growing by a constant factor (logarithmic) give
+	 * every cascade texels of the same size on screen but leave the first one tiny. Blend between the two. */
+	const float near = m_camera.get_near();
+	const float far = m_camera.get_far();
+	const float shadow_distance = std::clamp(settings.shadow_distance, near, far);
+	std::array<float, sun_shadow_cascade_count + 1> splits = { near };
+	for (u32 cascade = 1; cascade <= sun_shadow_cascade_count; ++cascade)
+	{
+		const float fraction = (float)cascade / (float)sun_shadow_cascade_count;
+		const float even = near + (shadow_distance - near) * fraction;
+		const float logarithmic = near * std::pow(shadow_distance / near, fraction);
+		splits[cascade] = glm::mix(even, logarithmic, settings.shadow_cascade_split_lambda);
+	}
+
+	m_sun_shadow_view_projections.emplace();
+	for (u32 cascade = 0; cascade < sun_shadow_cascade_count; ++cascade)
+	{
+		/* The part of the frustum between this cascade's splits. The distance along the view direction grows linearly
+		 * along each edge, so a split's corners are as far along the edges as the split is from the near plane to the
+		 * far plane. */
+		glm::vec2 cascade_min = glm::vec2(std::numeric_limits<float>::max());
+		glm::vec2 cascade_max = glm::vec2(std::numeric_limits<float>::lowest());
+		for (const float split : { splits[cascade], splits[cascade + 1] })
+		{
+			const float t = (split - near) / (far - near);
+			for (u32 corner = 0; corner < 4; ++corner)
+			{
+				const glm::vec3 position = glm::mix(near_corners[corner], far_corners[corner], t);
+				const glm::vec2 light_position = glm::vec2(view * glm::vec4(position, 1.0f));
+				cascade_min = glm::min(cascade_min, light_position);
+				cascade_max = glm::max(cascade_max, light_position);
+			}
+		}
+
+		/* The view looks down -z, so the nearest point has the largest z. */
+		const glm::mat4 projection =
+		    glm::orthoRH_ZO(cascade_min.x, cascade_max.x, cascade_min.y, cascade_max.y, -scene_max.z, -scene_min.z);
+		(*m_sun_shadow_view_projections)[cascade] = projection * view;
+		m_uniforms.sun_shadow_view_projections[cascade] = projection * view;
+		m_uniforms.sun_shadow_cascade_splits[cascade] = splits[cascade + 1];
+
+		/* One shadow map texel's width in world space, the larger if the fitted box isn't square. Wider PCF kernels
+		 * compare against texels farther from the point, so they need a larger offset. */
+		const float texel_size =
+		    std::max(cascade_max.x - cascade_min.x, cascade_max.y - cascade_min.y) / (float)settings.shadow_map_size;
+		m_uniforms.sun_shadow_normal_offsets[cascade] =
+		    settings.shadow_normal_offset * texel_size * (float)(settings.shadow_pcf_radius + 1);
+	}
 }
 
 entity scene::create_entity()

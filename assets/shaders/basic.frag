@@ -10,6 +10,8 @@ layout(location = 0) out vec4 out_color;
 #define MAX_DIRECTIONAL_LIGHTS 4
 #define MAX_POINT_LIGHTS 16
 #define MAX_SPOT_LIGHTS 16
+/* Must match sun_shadow_cascade_count in scene.h. */
+#define SUN_SHADOW_CASCADE_COUNT 4
 
 struct directional_light
 {
@@ -39,22 +41,25 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 {
 	mat4 view;
 	mat4 projection;
-	mat4 sun_shadow_view_projection;
+	mat4 sun_shadow_view_projections[SUN_SHADOW_CASCADE_COUNT];
 	vec4 camera_position;
 	vec4 ambient;
+	/* Distance along the camera's view direction where each cascade ends. */
+	vec4 sun_shadow_cascade_splits;
+	vec4 sun_shadow_normal_offsets;
 	uint directional_light_count;
 	uint point_light_count;
 	uint spot_light_count;
 	uint sun_shadow_pcf_radius;
-	float sun_shadow_normal_offset;
 	uint sun_shadow_enabled;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
 } scene_uniforms;
 layout(set = 0, binding = 1) uniform sampler2D diffuse;
-/* For directional_lights[0]. A comparison sampler, so sampling compares depths instead of returning them. */
-layout(set = 0, binding = 2) uniform sampler2DShadow sun_shadow_map;
+/* For directional_lights[0], a layer per cascade. A comparison sampler, so sampling compares depths instead of
+ * returning them. */
+layout(set = 0, binding = 2) uniform sampler2DArrayShadow sun_shadow_map;
 
 layout(push_constant) uniform push_constants_block
 {
@@ -90,27 +95,46 @@ float distance_attenuation(float distance, float range)
 	return window * window / (distance * distance);
 }
 
-/* How much of the sun reaches this point, from 0 in shadow to 1 lit. */
+/* The cascade this point falls in, by its distance along the camera's view direction, or SUN_SHADOW_CASCADE_COUNT
+ * beyond the last one. */
+uint sun_shadow_cascade()
+{
+	const float depth = -(scene_uniforms.view * vec4(position, 1.0)).z;
+	uint cascade = 0;
+	while (cascade < SUN_SHADOW_CASCADE_COUNT && depth > scene_uniforms.sun_shadow_cascade_splits[cascade])
+	{
+		++cascade;
+	}
+	return cascade;
+}
+
+/* How much of the sun reaches this point, from 0 in shadow to 1 lit. Beyond the shadow distance, everything is lit. */
 float sun_shadow(vec3 normal)
 {
+	const uint cascade = sun_shadow_cascade();
+	if (cascade == SUN_SHADOW_CASCADE_COUNT)
+	{
+		return 1.0;
+	}
+
 	/* Looking up a point slightly off the surface keeps the surface from shadowing itself, where its own depths in
 	 * nearby texels are nearer to the sun than the point. */
-	const vec3 offset_position = position + normal * scene_uniforms.sun_shadow_normal_offset;
+	const vec3 offset_position = position + normal * scene_uniforms.sun_shadow_normal_offsets[cascade];
 	/* The projection is orthographic, so w is 1 and clip space is already normalized device coordinates. */
-	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projection * vec4(offset_position, 1.0)).xyz;
+	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projections[cascade] * vec4(offset_position, 1.0)).xyz;
 	/* The shadow pass's viewport is flipped like the scene's, so y = 1 is the top row, v = 0. */
 	const vec2 uv = vec2(light_ndc.x * 0.5 + 0.5, 0.5 - light_ndc.y * 0.5);
 	/* Each tap compares this point's depth from the sun against what the sun saw nearest around uv: lit where it is
 	 * less or equal. The four nearest texels are compared separately, then the results are filtered. Averaging a grid
 	 * of taps, one texel apart, widens the soft edge to a few texels. */
-	const vec2 texel = 1.0 / vec2(textureSize(sun_shadow_map, 0));
+	const vec2 texel = 1.0 / vec2(textureSize(sun_shadow_map, 0).xy);
 	const int radius = int(scene_uniforms.sun_shadow_pcf_radius);
 	float lit = 0.0;
 	for (int y = -radius; y <= radius; ++y)
 	{
 		for (int x = -radius; x <= radius; ++x)
 		{
-			lit += texture(sun_shadow_map, vec3(uv + vec2(x, y) * texel, light_ndc.z));
+			lit += texture(sun_shadow_map, vec4(uv + vec2(x, y) * texel, float(cascade), light_ndc.z));
 		}
 	}
 	const int width = 2 * radius + 1;

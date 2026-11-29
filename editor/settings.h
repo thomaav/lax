@@ -34,10 +34,15 @@ struct settings
 	float shadow_depth_bias_slope;
 	/* Shadow filtering, see scene_uniforms::sun_shadow_pcf_radius. */
 	u32 shadow_pcf_radius;
-	/* Width and height of the sun's shadow map. */
+	/* Width and height of each of the sun's shadow cascades. */
 	u32 shadow_map_size;
-	/* In shadow map texels, times the PCF radius plus one, see scene_uniforms::sun_shadow_normal_offset. */
+	/* In shadow map texels, times the PCF radius plus one, see scene_uniforms::sun_shadow_normal_offsets. */
 	float shadow_normal_offset;
+	/* How far from the camera the sun casts shadows, split between the cascades. */
+	float shadow_distance;
+	/* From 0, splitting the distance evenly between the cascades, to 1, each cascade reaching the same factor further
+	 * than the last. */
+	float shadow_cascade_split_lambda;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;
