@@ -26,6 +26,8 @@ public:
 	std::vector<u8> m_data = {};
 	int m_width = -1;
 	int m_height = -1;
+	/* Colors are stored sRGB encoded, and decoded to linear when sampled. Data, such as normals, is stored as is. */
+	bool m_srgb = true;
 
 private:
 };

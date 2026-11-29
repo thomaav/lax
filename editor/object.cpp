@@ -14,6 +14,7 @@ void add_scene_bindings(vulkan::pipeline &pipeline)
 	pipeline.add_binding(0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
 	pipeline.add_binding(1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 	pipeline.add_binding(2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
+	pipeline.add_binding(3, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
 }
 
 void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
@@ -181,7 +182,7 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, cons
 	for (const assets::image &image : m_model->m_images)
 	{
 		uref<vulkan::texture> &texture = m_textures.emplace_back(make_uref<vulkan::texture>());
-		texture->build(context, { .m_format = VK_FORMAT_R8G8B8A8_SRGB,
+		texture->build(context, { .m_format = image.m_srgb ? VK_FORMAT_R8G8B8A8_SRGB : VK_FORMAT_R8G8B8A8_UNORM,
 		                          .m_width = (u32)image.m_width,
 		                          .m_height = (u32)image.m_height,
 		                          .m_usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
@@ -214,7 +215,7 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 				bound_pipeline = &pipeline;
 			}
-			draw_mesh(command_buffer, mesh_idx, /* bind_texture = */ true);
+			draw_mesh(command_buffer, mesh_idx, material_textures::all);
 		}
 	}
 }
@@ -228,12 +229,12 @@ void static_mesh::draw_shadow(vulkan::command_buffer &command_buffer, bool maske
 		if ((material.m_alpha_mode == assets::alpha_mode::mask) == masked)
 		{
 			/* Only the masked shadow pipeline samples the base color, for its alpha. */
-			draw_mesh(command_buffer, mesh_idx, /* bind_texture = */ masked);
+			draw_mesh(command_buffer, mesh_idx, masked ? material_textures::base_color : material_textures::none);
 		}
 	}
 }
 
-void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_idx, bool bind_texture)
+void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_idx, material_textures textures)
 {
 	const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
 	const assets::material &material = m_model->m_materials[mesh.m_material];
@@ -249,9 +250,14 @@ void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_
 	constexpr VkDeviceSize offset = 0;
 	vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
 	vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
-	if (bind_texture)
+	if (textures != material_textures::none)
 	{
 		command_buffer.set_texture(1, *m_textures[material.m_base_color_image], *m_sampler,
+		                           VK_PIPELINE_BIND_POINT_GRAPHICS);
+	}
+	if (textures == material_textures::all)
+	{
+		command_buffer.set_texture(3, *m_textures[material.m_normal_image], *m_sampler,
 		                           VK_PIPELINE_BIND_POINT_GRAPHICS);
 	}
 	vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,

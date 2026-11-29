@@ -40,6 +40,8 @@ struct material
 	glm::vec4 m_base_color_factor = glm::vec4(1.0f);
 	/* Index into model::m_images. */
 	u32 m_base_color_image = 0;
+	/* Index into model::m_images. Directions in tangent space, flat (0, 0, 1) without a normal map. */
+	u32 m_normal_image = 0;
 
 	alpha_mode m_alpha_mode = alpha_mode::opaque;
 	/* With alpha_mode::mask, fragments with a lower base color alpha are discarded. */

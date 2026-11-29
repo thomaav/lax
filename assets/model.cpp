@@ -37,8 +37,43 @@ void model::load(const char *path)
 
 void model::load_materials(const aiScene *scene, const char *path)
 {
-	/* Several materials may use the same embedded texture, which should only be decoded once. */
+	/* Several materials may use the same embedded texture, which should only be decoded once. A missing texture is
+	 * replaced by a single texel of a fallback color, stored under the nullptr key, one per fallback. */
 	std::unordered_map<const aiTexture *, u32> image_indices = {};
+	std::unordered_map<u32, u32> fallback_image_indices = {};
+	auto get_image = [&](const aiMaterial *assimp_material, aiTextureType type, bool srgb, u32 fallback_rgba) -> u32
+	{
+		aiString texture_path = {};
+		if (AI_SUCCESS != assimp_material->GetTexture(type, 0, &texture_path))
+		{
+			auto [it, inserted] = fallback_image_indices.try_emplace(fallback_rgba, (u32)m_images.size());
+			if (inserted)
+			{
+				image &image = m_images.emplace_back();
+				image.m_data = { (u8)(fallback_rgba >> 24), (u8)(fallback_rgba >> 16), (u8)(fallback_rgba >> 8),
+					             (u8)fallback_rgba };
+				image.m_width = 1;
+				image.m_height = 1;
+				image.m_srgb = srgb;
+			}
+			return it->second;
+		}
+
+		const aiTexture *texture = scene->GetEmbeddedTexture(texture_path.C_Str());
+		assert_if(nullptr == texture, "Texture %s of %s is not embedded", texture_path.C_Str(), path);
+		assert_if(texture->mHeight != 0, "Found raw texture data with Assimp, handling not implemented");
+		auto [it, inserted] = image_indices.try_emplace(texture, (u32)m_images.size());
+		if (inserted)
+		{
+			image &image = m_images.emplace_back();
+			/* For compressed textures, mWidth is the size in bytes. */
+			image.load_from_memory(texture->pcData, texture->mWidth);
+			image.m_srgb = srgb;
+		}
+		assert_if(m_images[it->second].m_srgb != srgb, "Texture %s of %s is used both as color and as data",
+		          texture_path.C_Str(), path);
+		return it->second;
+	};
 
 	m_materials.reserve(scene->mNumMaterials);
 	for (u32 material_idx = 0; material_idx < scene->mNumMaterials; ++material_idx)
@@ -77,33 +112,10 @@ void model::load_materials(const aiScene *scene, const char *path)
 			material.m_double_sided = double_sided != 0;
 		}
 
-		/* glTF treats a missing base color texture as white, which is stored under the nullptr key. */
-		const aiTexture *texture = nullptr;
-		aiString texture_path = {};
-		if (AI_SUCCESS == assimp_material->GetTexture(aiTextureType_DIFFUSE, 0, &texture_path))
-		{
-			texture = scene->GetEmbeddedTexture(texture_path.C_Str());
-			assert_if(nullptr == texture, "Texture %s of %s is not embedded", texture_path.C_Str(), path);
-			assert_if(texture->mHeight != 0, "Found raw texture data with Assimp, handling not implemented");
-		}
-
-		auto [it, inserted] = image_indices.try_emplace(texture, (u32)m_images.size());
-		if (inserted)
-		{
-			image &image = m_images.emplace_back();
-			if (nullptr != texture)
-			{
-				/* For compressed textures, mWidth is the size in bytes. */
-				image.load_from_memory(texture->pcData, texture->mWidth);
-			}
-			else
-			{
-				image.m_data = { 255, 255, 255, 255 };
-				image.m_width = 1;
-				image.m_height = 1;
-			}
-		}
-		material.m_base_color_image = it->second;
+		/* glTF treats a missing base color texture as white. A missing normal map points straight out of the
+		 * surface, (0, 0, 1) encoded as (0.5, 0.5, 1). */
+		material.m_base_color_image = get_image(assimp_material, aiTextureType_DIFFUSE, true, 0xffffffff);
+		material.m_normal_image = get_image(assimp_material, aiTextureType_NORMALS, false, 0x8080ffff);
 	}
 }
 
