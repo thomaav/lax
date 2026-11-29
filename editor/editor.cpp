@@ -22,6 +22,7 @@ void editor::build_default_settings()
 	m_settings.enable_normal_mapping = true;
 	m_settings.material_debug = material_debug::off;
 	m_settings.lighting_model = lighting_model::cook_torrance;
+	m_settings.enable_specular_anti_aliasing = true;
 	m_settings.shadow_depth_bias_constant = 0.0f;
 	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.shadow_pcf_radius = 1;

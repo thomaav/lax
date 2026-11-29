@@ -51,6 +51,8 @@ struct settings
 	/* Shows one of the inputs to lighting instead of the lit scene. */
 	material_debug material_debug;
 	lighting_model lighting_model;
+	/* Widens highlights where the surface curves a lot within a pixel, against sparkling and crawling. */
+	bool enable_specular_anti_aliasing;
 	/* In stops, each doubling or halving the light. */
 	float exposure;
 	tone_mapper tone_mapper;

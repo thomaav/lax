@@ -70,6 +70,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint normal_mapping;
 	uint material_debug;
 	uint lighting_model;
+	uint specular_anti_aliasing;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -96,6 +97,11 @@ layout(push_constant) uniform push_constants_block
 /* The fixed highlight of the Blinn-Phong placeholder from before materials had metallic and roughness. */
 #define LEGACY_SPECULAR_STRENGTH 0.2
 #define LEGACY_SHININESS 32.0
+
+/* Specular anti-aliasing: how much of the normal's variation within a pixel to count, and the most it may add to
+ * alpha squared, as in Filament. */
+#define SPECULAR_AA_VARIANCE 0.15
+#define SPECULAR_AA_THRESHOLD 0.2
 
 /* What lighting needs to know about the surface at this point. */
 struct surface
@@ -378,8 +384,20 @@ void main()
 		surface.normal = normal;
 		surface.diffuse_color = base_color.rgb * (1.0 - metallic);
 		surface.f0 = mix(vec3(0.04), base_color.rgb, metallic);
-		surface.roughness = max(roughness, 0.045);
-		surface.alpha = surface.roughness * surface.roughness;
+		const float clamped_roughness = max(roughness, 0.045);
+		surface.alpha = clamped_roughness * clamped_roughness;
+		if (scene_uniforms.specular_anti_aliasing != 0)
+		{
+			/* A highlight narrower than a pixel is either hit or missed by the pixel's one shading point, so it breaks
+			 * up and crawls. Where the surface curves a lot within a pixel, widen the lobe by how much the normal varies
+			 * across it, so the pixel sees the average instead (Kaplanyan et al. 2016, Tokuyoshi and Kaplanyan 2019). */
+			const vec3 normal_dx = dFdx(geometric_normal);
+			const vec3 normal_dy = dFdy(geometric_normal);
+			const float variance = SPECULAR_AA_VARIANCE * (dot(normal_dx, normal_dx) + dot(normal_dy, normal_dy));
+			const float kernel = min(2.0 * variance, SPECULAR_AA_THRESHOLD);
+			surface.alpha = sqrt(min(surface.alpha * surface.alpha + kernel, 1.0));
+		}
+		surface.roughness = sqrt(surface.alpha);
 		color = compute_lighting(surface, geometric_normal);
 	}
 	if (scene_uniforms.material_debug == MATERIAL_DEBUG_OFF && scene_uniforms.sun_shadow_enabled != 0 &&

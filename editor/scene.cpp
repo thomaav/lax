@@ -108,6 +108,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.normal_mapping = settings.enable_normal_mapping;
 	m_uniforms.material_debug = (u32)settings.material_debug;
 	m_uniforms.lighting_model = (u32)settings.lighting_model;
+	m_uniforms.specular_anti_aliasing = settings.enable_specular_anti_aliasing;
 	m_uniforms.directional_light_count = 0;
 	auto add_directional_light = [this](const directional_light &light)
 	{

@@ -94,7 +94,9 @@ struct scene_uniforms
 	u32 material_debug;
 	/* A lighting_model value. */
 	u32 lighting_model;
-	u32 padding[3];
+	/* Whether to widen highlights where the surface curves a lot within a pixel. */
+	u32 specular_anti_aliasing;
+	u32 padding[2];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];

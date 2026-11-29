@@ -365,6 +365,7 @@ void ui::generate_settings()
 		{
 			m_editor->m_settings.lighting_model = (lighting_model)lighting_model_selection;
 		}
+		ImGui::Checkbox("Specular AA", &m_editor->m_settings.enable_specular_anti_aliasing);
 		int material_debug_selection = (int)m_editor->m_settings.material_debug;
 		if (ImGui::Combo("##Material debug", &material_debug_selection, material_debug_views.data(),
 		                 material_debug_views.size()))
