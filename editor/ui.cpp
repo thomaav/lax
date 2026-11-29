@@ -329,6 +329,7 @@ void ui::generate_settings()
 	/* Indexed by the sample count's bit, VK_SAMPLE_COUNT_1_BIT to VK_SAMPLE_COUNT_64_BIT. */
 	static constexpr const char *sample_count_labels[] = { "1xMSAA",  "2xMSAA",  "4xMSAA", "8xMSAA",
 		                                                   "16xMSAA", "32xMSAA", "64xMSAA" };
+	static std::vector<const char *> post_anti_aliasing_modes = { "No post AA", "FXAA" };
 	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
 	static int anisotropy_selection = 4;
 	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
@@ -370,6 +371,12 @@ void ui::generate_settings()
 		if (ImGui::Combo("##MSAA", &sample_count_selection, sample_count_names.data(), sample_count_names.size()))
 		{
 			m_editor->m_settings.sample_count = sample_count_values[sample_count_selection];
+		}
+		int post_anti_aliasing_selection = (int)m_editor->m_settings.post_anti_aliasing;
+		if (ImGui::Combo("##Post AA", &post_anti_aliasing_selection, post_anti_aliasing_modes.data(),
+		                 post_anti_aliasing_modes.size()))
+		{
+			m_editor->m_settings.post_anti_aliasing = (post_anti_aliasing)post_anti_aliasing_selection;
 		}
 		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
 		ImGui::Checkbox("Normal maps", &m_editor->m_settings.enable_normal_mapping);

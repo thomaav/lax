@@ -114,6 +114,9 @@ struct sampler_info
 	/* For shadow maps: sampling compares a reference depth against the stored depths, returning the fraction of
 	 * texels that pass, filtered between the four nearest. Outside the image, every comparison passes. */
 	bool m_depth_compare = false;
+	/* Outside the image, the nearest edge texel instead of repeating the image. For full screen passes that read
+	 * around each pixel. */
+	bool m_clamp_to_edge = false;
 };
 
 class sampler
@@ -125,7 +128,7 @@ public:
 	sampler(const sampler &) = delete;
 	sampler operator=(const sampler &) = delete;
 
-	/* Linear filtering with repeat addressing. */
+	/* Linear filtering, with repeat addressing unless sampler_info says otherwise. */
 	void build(device &device, const sampler_info &info);
 	/* Rebuilds in place, destroying the old sampler once the GPU is done with it. */
 	void update(context &context, const sampler_info &info);

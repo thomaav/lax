@@ -38,6 +38,13 @@ enum class lighting_model : u32
 	cook_torrance,
 };
 
+/* Anti-aliasing applied to the final image, on top of any MSAA. */
+enum class post_anti_aliasing : u32
+{
+	none,
+	fxaa,
+};
+
 struct settings
 {
 	/* Set from the settings window. */
@@ -47,6 +54,7 @@ struct settings
 	bool enable_grid;
 	VkSampleCountFlagBits sample_count;
 	bool enable_alpha_to_coverage;
+	post_anti_aliasing post_anti_aliasing;
 	bool enable_normal_mapping;
 	/* Shows one of the inputs to lighting instead of the lit scene. */
 	material_debug material_debug;

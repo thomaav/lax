@@ -13,6 +13,8 @@ layout(push_constant) uniform push_constants_block
 {
 	float exposure;
 	uint tone_mapper;
+	/* Whether to write luma into alpha for fxaa.frag, instead of opaque alpha. */
+	uint luma_in_alpha;
 } tonemap_uniforms;
 
 /* The scene is written compressed into 0-1 by encode_for_resolve(), so that the MSAA resolve averages samples roughly
@@ -61,5 +63,9 @@ void main()
 		break;
 	}
 	/* The 8-bit sRGB target only holds 0-1, so anything still outside it is clamped. */
-	out_color = vec4(clamp(color, 0.0, 1.0), 1.0);
+	color = clamp(color, 0.0, 1.0);
+	/* FXAA judges contrast as the eye sees it, so its luma is gamma encoded, here with a gamma of 2 as FXAA suggests.
+	 * Alpha isn't sRGB encoded, so it's stored as is. */
+	const float alpha = tonemap_uniforms.luma_in_alpha != 0 ? sqrt(dot(color, vec3(0.299, 0.587, 0.114))) : 1.0;
+	out_color = vec4(color, alpha);
 }

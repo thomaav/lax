@@ -26,6 +26,10 @@ public:
 	scene m_scene = {};
 	/* Tone maps the lit scene for display, see draw(). */
 	vulkan::pipeline m_tonemap_pipeline = {};
+	/* Anti-aliases the tone mapped image, when settings::post_anti_aliasing asks for it. */
+	vulkan::pipeline m_fxaa_pipeline = {};
+	/* Bilinear and clamped to the edge, for full screen passes that sample around each pixel. */
+	vulkan::sampler m_post_process_sampler = {};
 	ui m_ui = {};
 	console_logger m_logger = {};
 

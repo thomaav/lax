@@ -1,4 +1,5 @@
 #include <cmath>
+#include <functional>
 
 #include <platform/input.h>
 
@@ -9,7 +10,49 @@ struct tonemap_uniforms
 	/* Linear scale, 2 to the power of the exposure in stops. */
 	float exposure;
 	u32 tone_mapper;
+	u32 luma_in_alpha;
 };
+
+/* Draws one triangle covering all of target, with the pipeline and descriptors set up by bind. Every pixel is
+ * written, so target's previous contents are neither loaded nor cleared. */
+static void draw_full_screen(vulkan::command_buffer &cmd_buf, const render_texture &target,
+                             const std::function<void()> &bind)
+{
+	const VkExtent2D extent = { target.m_info->width, target.m_info->height };
+	VkViewport viewport = { 0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f };
+	VkRect2D scissor = { { 0, 0 }, extent };
+	vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
+	vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
+
+	const VkRenderingAttachmentInfo color_attachment = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, //
+		.pNext = nullptr,                                     //
+		.imageView = target.m_texture->m_image_view.m_handle, //
+		.imageLayout = VK_IMAGE_LAYOUT_GENERAL,               //
+		.resolveMode = VK_RESOLVE_MODE_NONE,                  //
+		.resolveImageView = VK_NULL_HANDLE,                   //
+		.resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,      //
+		.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,            //
+		.storeOp = VK_ATTACHMENT_STORE_OP_STORE,              //
+		.clearValue = {},                                     //
+	};
+	const VkRenderingInfo rendering_info = {
+		.sType = VK_STRUCTURE_TYPE_RENDERING_INFO, //
+		.pNext = nullptr,                          //
+		.flags = 0,                                //
+		.renderArea = { { 0, 0 }, extent },        //
+		.layerCount = 1,                           //
+		.viewMask = 0,                             //
+		.colorAttachmentCount = 1,                 //
+		.pColorAttachments = &color_attachment,    //
+		.pDepthAttachment = nullptr,               //
+		.pStencilAttachment = nullptr,             //
+	};
+	vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
+	bind();
+	vkCmdDraw(cmd_buf.m_handle, 3, 1, 0, 0);
+	vkCmdEndRendering(cmd_buf.m_handle);
+}
 
 void editor::build_default_settings()
 {
@@ -19,6 +62,7 @@ void editor::build_default_settings()
 	m_settings.enable_grid = false;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
+	m_settings.post_anti_aliasing = post_anti_aliasing::none;
 	m_settings.enable_normal_mapping = true;
 	m_settings.material_debug = material_debug::off;
 	m_settings.lighting_model = lighting_model::cook_torrance;
@@ -79,6 +123,16 @@ void editor::build()
 	m_tonemap_pipeline.set_depth_format(VK_FORMAT_UNDEFINED);
 	m_tonemap_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
 	m_tonemap_pipeline.build(m_context.m_device);
+
+	m_fxaa_pipeline.add_shader(m_context.m_device, VK_SHADER_STAGE_VERTEX_BIT,
+	                           "bin/assets/shaders/fullscreen.vert.spv");
+	m_fxaa_pipeline.add_shader(m_context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT, "bin/assets/shaders/fxaa.frag.spv");
+	m_fxaa_pipeline.set_color_format(m_settings.color_format);
+	m_fxaa_pipeline.set_depth_format(VK_FORMAT_UNDEFINED);
+	m_fxaa_pipeline.set_cull_mode(VK_CULL_MODE_NONE);
+	m_fxaa_pipeline.build(m_context.m_device);
+	m_post_process_sampler.build(m_context.m_device,
+	                             { .m_mipmapping = false, .m_max_anisotropy = 1.0f, .m_clamp_to_edge = true });
 }
 
 void editor::update()
@@ -287,63 +341,53 @@ void editor::draw()
 			    });
 		}
 
+		/* With FXAA, the tone mapped image goes through one more pass before it's shown. */
+		const bool fxaa = m_settings.post_anti_aliasing == post_anti_aliasing::fxaa;
+		const render_texture_info display_info = {
+			.format = m_settings.color_format,
+			.width = m_settings.viewport_width,
+			.height = m_settings.viewport_height,
+		};
+
 		render_pass &tonemap = m_render_graph.add_render_pass("tonemap");
 		{
 			render_texture &hdr_resolve = tonemap.add_sampled_texture("hdr_resolve");
-			render_texture &viewport_resolve =
-			    tonemap.add_color_texture("viewport_resolve", {
-			                                                      .format = m_settings.color_format,
-			                                                      .width = m_settings.viewport_width,
-			                                                      .height = m_settings.viewport_height,
-			                                                  });
+			render_texture &target = tonemap.add_color_texture(fxaa ? "ldr_color" : "viewport_resolve", display_info);
 			tonemap.set_execution(
-			    [&, extent = VkExtent2D{ m_settings.viewport_width, m_settings.viewport_height }](
-			        vulkan::command_buffer &cmd_buf)
+			    [&, fxaa](vulkan::command_buffer &cmd_buf)
 			    {
-				    VkViewport viewport = { 0.0f, 0.0f, (float)extent.width, (float)extent.height, 0.0f, 1.0f };
-				    VkRect2D scissor = { { 0, 0 }, extent };
-				    vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
-				    vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
+				    draw_full_screen(cmd_buf, target,
+				                     [&]()
+				                     {
+					                     cmd_buf.bind_pipeline(m_tonemap_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+					                     cmd_buf.set_texture(0, *hdr_resolve.m_texture, m_context.m_default_sampler,
+					                                         VK_PIPELINE_BIND_POINT_GRAPHICS);
+					                     /* The material debug views are values to show as they are, not light. */
+					                     const bool raw = m_settings.material_debug != material_debug::off;
+					                     cmd_buf.push_constants(tonemap_uniforms{
+					                         .exposure = raw ? 1.0f : std::exp2(m_settings.exposure),
+					                         .tone_mapper = (u32)(raw ? tone_mapper::none : m_settings.tone_mapper),
+					                         .luma_in_alpha = fxaa,
+					                     });
+				                     });
+			    });
+		}
 
-				    /* Every pixel is written, so the previous contents need not be loaded or cleared. */
-				    const VkRenderingAttachmentInfo color_attachment = {
-					    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,           //
-					    .pNext = nullptr,                                               //
-					    .imageView = viewport_resolve.m_texture->m_image_view.m_handle, //
-					    .imageLayout = VK_IMAGE_LAYOUT_GENERAL,                         //
-					    .resolveMode = VK_RESOLVE_MODE_NONE,                            //
-					    .resolveImageView = VK_NULL_HANDLE,                             //
-					    .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,                //
-					    .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,                      //
-					    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,                        //
-					    .clearValue = {},                                               //
-				    };
-				    const VkRenderingInfo rendering_info = {
-					    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO, //
-					    .pNext = nullptr,                          //
-					    .flags = 0,                                //
-					    .renderArea = { { 0, 0 }, extent },        //
-					    .layerCount = 1,                           //
-					    .viewMask = 0,                             //
-					    .colorAttachmentCount = 1,                 //
-					    .pColorAttachments = &color_attachment,    //
-					    .pDepthAttachment = nullptr,               //
-					    .pStencilAttachment = nullptr,             //
-				    };
-				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
-				    {
-					    cmd_buf.bind_pipeline(m_tonemap_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
-					    cmd_buf.set_texture(0, *hdr_resolve.m_texture, m_context.m_default_sampler,
-					                        VK_PIPELINE_BIND_POINT_GRAPHICS);
-					    /* The material debug views are values to show as they are, not light. */
-					    const bool raw = m_settings.material_debug != material_debug::off;
-					    cmd_buf.push_constants(tonemap_uniforms{
-					        .exposure = raw ? 1.0f : std::exp2(m_settings.exposure),
-					        .tone_mapper = (u32)(raw ? tone_mapper::none : m_settings.tone_mapper),
-					    });
-					    vkCmdDraw(cmd_buf.m_handle, 3, 1, 0, 0);
-				    }
-				    vkCmdEndRendering(cmd_buf.m_handle);
+		if (fxaa)
+		{
+			render_pass &fxaa_pass = m_render_graph.add_render_pass("fxaa");
+			render_texture &ldr_color = fxaa_pass.add_sampled_texture("ldr_color");
+			render_texture &target = fxaa_pass.add_color_texture("viewport_resolve", display_info);
+			fxaa_pass.set_execution(
+			    [&](vulkan::command_buffer &cmd_buf)
+			    {
+				    draw_full_screen(cmd_buf, target,
+				                     [&]()
+				                     {
+					                     cmd_buf.bind_pipeline(m_fxaa_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+					                     cmd_buf.set_texture(0, *ldr_color.m_texture, m_post_process_sampler,
+					                                         VK_PIPELINE_BIND_POINT_GRAPHICS);
+				                     });
 			    });
 		}
 

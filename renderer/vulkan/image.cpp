@@ -258,8 +258,9 @@ void sampler::build(device &device, const sampler_info &info)
 	    std::min(info.m_max_anisotropy, device.m_physical.m_properties.limits.maxSamplerAnisotropy);
 	const bool anisotropy = device.m_sampler_anisotropy && max_anisotropy > 1.0f;
 	/* A border of depth 1, the farthest, which every reference depth is less than or equal to. */
-	const VkSamplerAddressMode address_mode =
-	    info.m_depth_compare ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER : VK_SAMPLER_ADDRESS_MODE_REPEAT;
+	const VkSamplerAddressMode address_mode = info.m_depth_compare ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER :
+	                                          info.m_clamp_to_edge ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE :
+	                                                                 VK_SAMPLER_ADDRESS_MODE_REPEAT;
 	const VkSamplerCreateInfo create_info = {
 		.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,                                                              //
 		.pNext = nullptr,                                                                                            //
