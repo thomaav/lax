@@ -20,6 +20,10 @@ layout(location = 0) out vec4 out_color;
 #define MATERIAL_DEBUG_METALLIC 2
 #define MATERIAL_DEBUG_ROUGHNESS 3
 #define MATERIAL_DEBUG_NORMAL 4
+/* Must match lighting_model in settings.h. */
+#define LIGHTING_MODEL_BLINN_PHONG_LEGACY 0
+#define LIGHTING_MODEL_BLINN_PHONG 1
+#define LIGHTING_MODEL_COOK_TORRANCE 2
 
 struct directional_light
 {
@@ -65,6 +69,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint sun_shadow_cascade_debug;
 	uint normal_mapping;
 	uint material_debug;
+	uint lighting_model;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -86,24 +91,88 @@ layout(push_constant) uniform push_constants_block
 	float roughness_factor;
 } mesh_uniforms;
 
-/* Placeholders until materials provide these, e.g. from glTF's metallic-roughness textures. */
-#define SPECULAR_STRENGTH 0.2
-#define SHININESS 32.0
+#define PI 3.14159265359
 
-struct lighting_terms
+/* The fixed highlight of the Blinn-Phong placeholder from before materials had metallic and roughness. */
+#define LEGACY_SPECULAR_STRENGTH 0.2
+#define LEGACY_SHININESS 32.0
+
+/* What lighting needs to know about the surface at this point. */
+struct surface
 {
-	vec3 diffuse;
-	vec3 specular;
+	vec3 normal;
+	/* The color of light scattered inside the surface, leaving it equally in all directions. Black for metals, which
+	 * absorb all light that enters them. */
+	vec3 diffuse_color;
+	/* How much light is reflected off the surface itself when looking at it head on, rising to all of it at grazing
+	 * angles. Around 4% for non-metals, the base color for metals. */
+	vec3 f0;
+	/* glTF's roughness squared, how spread out the directions of the surface's microscopic facets are. */
+	float alpha;
 };
 
-/* Blinn-Phong for one light, with light_direction pointing towards the light. */
-void add_light(inout lighting_terms lighting, vec3 normal, vec3 view_direction, vec3 light_direction, vec3 radiance)
+/* Schlick's approximation of how reflectance rises from f0 at normal incidence to 1 at grazing angles. */
+vec3 fresnel_schlick(vec3 f0, float v_dot_h)
 {
-	const float n_dot_l = max(dot(normal, light_direction), 0.0);
+	return f0 + (1.0 - f0) * pow(1.0 - v_dot_h, 5.0);
+}
+
+/* The GGX (Trowbridge-Reitz) distribution: how densely the microfacets face along the half vector. */
+float distribution_ggx(float n_dot_h, float alpha)
+{
+	const float alpha2 = alpha * alpha;
+	const float d = n_dot_h * n_dot_h * (alpha2 - 1.0) + 1.0;
+	return alpha2 / (PI * d * d);
+}
+
+/* Smith's height-correlated masking and shadowing for GGX, the fraction of microfacets both lit and seen, divided by
+ * the microfacet BRDF's 4 n.l n.v. */
+float visibility_smith_ggx(float n_dot_l, float n_dot_v, float alpha)
+{
+	const float alpha2 = alpha * alpha;
+	const float lambda_v = n_dot_l * sqrt(n_dot_v * n_dot_v * (1.0 - alpha2) + alpha2);
+	const float lambda_l = n_dot_v * sqrt(n_dot_l * n_dot_l * (1.0 - alpha2) + alpha2);
+	return 0.5 / (lambda_v + lambda_l);
+}
+
+/* The light one light reflects towards the camera, with light_direction pointing towards the light. Radiance is what
+ * arrives at a surface facing the light: n.l spreads it over the tilted surface, and the BRDF says how much of that
+ * leaves towards the camera. */
+vec3 shade_light(surface surface, vec3 view_direction, vec3 light_direction, vec3 radiance)
+{
+	const float n_dot_l = dot(surface.normal, light_direction);
+	if (n_dot_l <= 0.0)
+	{
+		return vec3(0.0);
+	}
 	const vec3 half_vector = normalize(light_direction + view_direction);
-	lighting.diffuse += radiance * n_dot_l;
-	/* Scaling by n_dot_l fades the highlight out as the surface turns away from the light, instead of cutting it off. */
-	lighting.specular += radiance * pow(max(dot(normal, half_vector), 0.0), SHININESS) * n_dot_l;
+	const float n_dot_h = max(dot(surface.normal, half_vector), 0.0);
+	/* Normal maps can turn the normal away from the camera, which a visible surface can't actually do. */
+	const float n_dot_v = max(dot(surface.normal, view_direction), 0.0001);
+	const float v_dot_h = max(dot(view_direction, half_vector), 0.0);
+
+	vec3 specular;
+	switch (scene_uniforms.lighting_model)
+	{
+	case LIGHTING_MODEL_BLINN_PHONG_LEGACY:
+		specular = vec3(LEGACY_SPECULAR_STRENGTH * pow(n_dot_h, LEGACY_SHININESS) / PI);
+		break;
+	case LIGHTING_MODEL_BLINN_PHONG:
+	{
+		/* The exponent whose highlight best matches the GGX one of the same alpha, normalized so the lobe reflects the
+		 * same total light however narrow it is. */
+		const float exponent = 2.0 / (surface.alpha * surface.alpha) - 2.0;
+		specular = (exponent + 8.0) / (8.0 * PI) * pow(n_dot_h, exponent) * fresnel_schlick(surface.f0, v_dot_h);
+		break;
+	}
+	default:
+		specular = distribution_ggx(n_dot_h, surface.alpha) * visibility_smith_ggx(n_dot_l, n_dot_v, surface.alpha) *
+		           fresnel_schlick(surface.f0, v_dot_h);
+		break;
+	}
+	/* Lambert: diffuse light leaves equally in all directions, and dividing by pi makes what leaves over the whole
+	 * hemisphere add up to diffuse_color times what arrived. */
+	return (surface.diffuse_color / PI + specular) * radiance * n_dot_l;
 }
 
 vec3 srgb_to_linear(vec3 color)
@@ -187,16 +256,16 @@ float sun_shadow(vec3 normal)
 
 /* Lights with the normal from the normal map. Shadows are looked up off the actual surface, along its geometric
  * normal: the shadow map holds the triangles, not the bumps. */
-lighting_terms compute_lighting(vec3 normal, vec3 geometric_normal)
+vec3 compute_lighting(surface surface, vec3 geometric_normal)
 {
 	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
-	lighting_terms lighting = lighting_terms(scene_uniforms.ambient.rgb, vec3(0.0));
+	vec3 color = vec3(0.0);
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
 		const float shadow =
 		    i == 0 && scene_uniforms.sun_shadow_enabled != 0 ? sun_shadow(geometric_normal) : 1.0;
-		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
+		color += shade_light(surface, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)
 	{
@@ -204,7 +273,7 @@ lighting_terms compute_lighting(vec3 normal, vec3 geometric_normal)
 		const vec3 to_light = light.position_range.xyz - position;
 		const float distance = max(length(to_light), 0.0001);
 		const float attenuation = distance_attenuation(distance, light.position_range.w);
-		add_light(lighting, normal, view_direction, to_light / distance, light.radiance.rgb * attenuation);
+		color += shade_light(surface, view_direction, to_light / distance, light.radiance.rgb * attenuation);
 	}
 	for (uint i = 0; i < scene_uniforms.spot_light_count; ++i)
 	{
@@ -217,9 +286,9 @@ lighting_terms compute_lighting(vec3 normal, vec3 geometric_normal)
 		float cone = clamp(cos_angle * light.direction_cone_scale.w + light.radiance_cone_offset.w, 0.0, 1.0);
 		cone *= cone;
 		const float attenuation = distance_attenuation(distance, light.position_range.w) * cone;
-		add_light(lighting, normal, view_direction, light_direction, light.radiance_cone_offset.rgb * attenuation);
+		color += shade_light(surface, view_direction, light_direction, light.radiance_cone_offset.rgb * attenuation);
 	}
-	return lighting;
+	return color;
 }
 
 void main()
@@ -281,10 +350,15 @@ void main()
 	}
 	else
 	{
-		/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base
-		 * color. */
-		const lighting_terms lighting = compute_lighting(normal, geometric_normal);
-		color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
+		/* glTF's metallic-roughness model: metals reflect their base color off the surface and have no diffuse. A
+		 * very small alpha would make the highlight a point too narrow for any pixel to catch. */
+		surface surface;
+		surface.normal = normal;
+		surface.diffuse_color = base_color.rgb * (1.0 - metallic);
+		surface.f0 = mix(vec3(0.04), base_color.rgb, metallic);
+		const float clamped_roughness = max(roughness, 0.045);
+		surface.alpha = clamped_roughness * clamped_roughness;
+		color = scene_uniforms.ambient.rgb * base_color.rgb + compute_lighting(surface, geometric_normal);
 	}
 	if (scene_uniforms.material_debug == MATERIAL_DEBUG_OFF && scene_uniforms.sun_shadow_enabled != 0 &&
 	    scene_uniforms.sun_shadow_cascade_debug != 0)

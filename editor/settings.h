@@ -27,6 +27,17 @@ enum class material_debug : u32
 	normal,
 };
 
+/* Must match the LIGHTING_MODEL_* values in basic.frag. */
+enum class lighting_model : u32
+{
+	/* A fixed Blinn-Phong highlight, ignoring metallic and roughness. */
+	blinn_phong_legacy,
+	/* A normalized Blinn-Phong highlight from roughness, with Fresnel. */
+	blinn_phong,
+	/* GGX, Smith and Schlick: the glTF metallic-roughness BRDF. */
+	cook_torrance,
+};
+
 struct settings
 {
 	/* Set from the settings window. */
@@ -39,6 +50,7 @@ struct settings
 	bool enable_normal_mapping;
 	/* Shows one of the inputs to lighting instead of the lit scene. */
 	material_debug material_debug;
+	lighting_model lighting_model;
 	/* In stops, each doubling or halving the light. */
 	float exposure;
 	tone_mapper tone_mapper;

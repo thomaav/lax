@@ -35,22 +35,24 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_default_pipeline = &m_skybox_storage[skybox_e]->m_pipeline;
 
 	/* Lights. A faint blue sky ambient, a warm sun shining in through the open roof, a torch-like point light in the
-	 * middle of the courtyard, and a cool spot light shining down on the floor in front of the camera. */
+	 * middle of the courtyard, and a cool spot light shining down on the floor in front of the camera. A white diffuse
+	 * surface facing a light reflects 1/pi of it towards the camera, hence the factors of pi. The ambient light is
+	 * already what reaches the camera off a white surface. */
 	m_ambient_light_storage[create_entity()] = { .m_color = glm::vec3(0.6f, 0.7f, 1.0f), .m_intensity = 0.5f };
 	m_directional_light_storage[create_entity()] = {
 		.m_color = glm::vec3(1.0f, 0.95f, 0.85f),
-		.m_intensity = 3.0f,
+		.m_intensity = 3.0f * glm::pi<float>(),
 		.m_direction = glm::normalize(glm::vec3(0.3f, -1.0f, 0.2f)),
 	};
 	m_point_light_storage[create_entity()] = {
 		.m_color = glm::vec3(1.0f, 0.7f, 0.4f),
-		.m_intensity = 20.0f,
+		.m_intensity = 20.0f * glm::pi<float>(),
 		.m_position = glm::vec3(0.0f, 3.0f, 0.0f),
 		.m_range = 15.0f,
 	};
 	m_spot_light_storage[create_entity()] = {
 		.m_color = glm::vec3(0.6f, 0.8f, 1.0f),
-		.m_intensity = 60.0f,
+		.m_intensity = 60.0f * glm::pi<float>(),
 		.m_position = glm::vec3(-4.0f, 6.0f, 0.0f),
 		.m_direction = glm::normalize(glm::vec3(0.2f, -1.0f, 0.0f)),
 		.m_range = 20.0f,
@@ -105,6 +107,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	m_uniforms.sun_shadow_cascade_debug = settings.shadow_cascade_debug;
 	m_uniforms.normal_mapping = settings.enable_normal_mapping;
 	m_uniforms.material_debug = (u32)settings.material_debug;
+	m_uniforms.lighting_model = (u32)settings.lighting_model;
 	m_uniforms.directional_light_count = 0;
 	auto add_directional_light = [this](const directional_light &light)
 	{

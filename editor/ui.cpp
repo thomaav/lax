@@ -331,6 +331,7 @@ void ui::generate_settings()
 	static std::vector<const char *> anisotropies = { "1xAF", "2xAF", "4xAF", "8xAF", "16xAF" };
 	static int anisotropy_selection = 4;
 	static std::vector<const char *> tone_mappers = { "No tone mapping", "Reinhard", "ACES" };
+	static std::vector<const char *> lighting_models = { "Blinn-Phong (legacy)", "Blinn-Phong", "Cook-Torrance" };
 	static std::vector<const char *> material_debug_views = { "Shaded", "Base color", "Metallic", "Roughness",
 		                                                      "Normal" };
 	static std::vector<const char *> pcf_kernels = { "1x1 PCF", "3x3 PCF", "5x5 PCF" };
@@ -359,6 +360,11 @@ void ui::generate_settings()
 		}
 		ImGui::Checkbox("Alpha to coverage", &m_editor->m_settings.enable_alpha_to_coverage);
 		ImGui::Checkbox("Normal maps", &m_editor->m_settings.enable_normal_mapping);
+		int lighting_model_selection = (int)m_editor->m_settings.lighting_model;
+		if (ImGui::Combo("##Lighting model", &lighting_model_selection, lighting_models.data(), lighting_models.size()))
+		{
+			m_editor->m_settings.lighting_model = (lighting_model)lighting_model_selection;
+		}
 		int material_debug_selection = (int)m_editor->m_settings.material_debug;
 		if (ImGui::Combo("##Material debug", &material_debug_selection, material_debug_views.data(),
 		                 material_debug_views.size()))

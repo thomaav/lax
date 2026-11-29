@@ -92,11 +92,14 @@ struct scene_uniforms
 	u32 normal_mapping;
 	/* A material_debug value. */
 	u32 material_debug;
+	/* A lighting_model value. */
+	u32 lighting_model;
+	u32 padding[3];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * (2 + sun_shadow_cascade_count) + 4 * 4 * 5 + 4 * 4 * 2 +
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * (2 + sun_shadow_cascade_count) + 4 * 4 * 5 + 4 * 4 * 3 +
                                             4 * 4 * 2 * max_directional_lights + 4 * 4 * 2 * max_point_lights +
                                             4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");
