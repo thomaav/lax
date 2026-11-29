@@ -77,6 +77,8 @@ struct scene_uniforms
 	/* Per cascade, the world space distance to move a point along its normal before looking it up in the shadow map.
 	 */
 	glm::vec4 sun_shadow_normal_offsets;
+	/* Width of the band before the end of each cascade where it is blended with the next. */
+	glm::vec4 sun_shadow_cascade_blend_widths;
 	u32 directional_light_count;
 	u32 point_light_count;
 	u32 spot_light_count;
@@ -91,7 +93,7 @@ struct scene_uniforms
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * (2 + sun_shadow_cascade_count) + 4 * 4 * 4 + 4 * 4 * 2 +
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * (2 + sun_shadow_cascade_count) + 4 * 4 * 5 + 4 * 4 * 2 +
                                             4 * 4 * 2 * max_directional_lights + 4 * 4 * 2 * max_point_lights +
                                             4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");

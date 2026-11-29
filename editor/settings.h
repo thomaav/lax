@@ -43,6 +43,8 @@ struct settings
 	/* From 0, splitting the distance evenly between the cascades, to 1, each cascade reaching the same factor further
 	 * than the last. */
 	float shadow_cascade_split_lambda;
+	/* The fraction of each cascade, at its end, where it is blended with the next. */
+	float shadow_cascade_blend;
 	/* Tints each cascade a different color. */
 	bool shadow_cascade_debug;
 

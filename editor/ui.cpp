@@ -380,6 +380,8 @@ void ui::generate_settings()
 		                 ImGuiSliderFlags_AlwaysClamp);
 		ImGui::DragFloat("Split", &m_editor->m_settings.shadow_cascade_split_lambda, 0.01f, 0.0f, 1.0f, "%.2f",
 		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::DragFloat("Blend", &m_editor->m_settings.shadow_cascade_blend, 0.01f, 0.0f, 0.5f, "%.2f",
+		                 ImGuiSliderFlags_AlwaysClamp);
 		ImGui::Checkbox("Show cascades", &m_editor->m_settings.shadow_cascade_debug);
 		ImGui::SeparatorText("Shadow bias");
 		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",

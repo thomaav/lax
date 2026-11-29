@@ -247,8 +247,13 @@ void scene::update_sun_shadow(const settings &settings)
 		 * It's computed from the camera's field of view rather than from the frustum's corners in world space. Those
 		 * come from inverting the camera's matrices, which rounds differently as the camera moves, changing the radius
 		 * by centimeters from frame to frame. */
-		const float start = splits[cascade];
 		const float end = splits[cascade + 1];
+		/* Blended with the next cascade over the end of its length. That band is also drawn from the next cascade, so
+		 * each cascade starts that far before its split. */
+		const float blend_width = settings.shadow_cascade_blend * (end - splits[cascade]);
+		m_uniforms.sun_shadow_cascade_blend_widths[cascade] = blend_width;
+		const float start =
+		    cascade == 0 ? splits[0] : splits[cascade] - m_uniforms.sun_shadow_cascade_blend_widths[cascade - 1];
 		const float length = end - start;
 		const float start_radius = start * corner_spread;
 		const float end_radius = end * corner_spread;

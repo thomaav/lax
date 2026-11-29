@@ -47,6 +47,8 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	/* Distance along the camera's view direction where each cascade ends. */
 	vec4 sun_shadow_cascade_splits;
 	vec4 sun_shadow_normal_offsets;
+	/* Width of the band before the end of each cascade where it is blended with the next. */
+	vec4 sun_shadow_cascade_blend_widths;
 	uint directional_light_count;
 	uint point_light_count;
 	uint spot_light_count;
@@ -97,8 +99,9 @@ float distance_attenuation(float distance, float range)
 }
 
 /* The cascade this point falls in, by its distance along the camera's view direction, or SUN_SHADOW_CASCADE_COUNT
- * beyond the last one. */
-uint sun_shadow_cascade()
+ * beyond the last one. Near the end of a cascade, blend is how far across the band before the next one the point
+ * is, from 0 to 1, so the two can be blended instead of switching abruptly. */
+uint sun_shadow_cascade(out float blend)
 {
 	const float depth = -(scene_uniforms.view * vec4(position, 1.0)).z;
 	uint cascade = 0;
@@ -106,18 +109,19 @@ uint sun_shadow_cascade()
 	{
 		++cascade;
 	}
+	blend = 0.0;
+	if (cascade + 1 < SUN_SHADOW_CASCADE_COUNT)
+	{
+		const float width = scene_uniforms.sun_shadow_cascade_blend_widths[cascade];
+		const float band_start = scene_uniforms.sun_shadow_cascade_splits[cascade] - width;
+		blend = width > 0.0 ? clamp((depth - band_start) / width, 0.0, 1.0) : 0.0;
+	}
 	return cascade;
 }
 
-/* How much of the sun reaches this point, from 0 in shadow to 1 lit. Beyond the shadow distance, everything is lit. */
-float sun_shadow(vec3 normal)
+/* How much of the sun reaches this point in one cascade, from 0 in shadow to 1 lit. */
+float sun_shadow_cascade_lit(uint cascade, vec3 normal)
 {
-	const uint cascade = sun_shadow_cascade();
-	if (cascade == SUN_SHADOW_CASCADE_COUNT)
-	{
-		return 1.0;
-	}
-
 	/* Looking up a point slightly off the surface keeps the surface from shadowing itself, where its own depths in
 	 * nearby texels are nearer to the sun than the point. */
 	const vec3 offset_position = position + normal * scene_uniforms.sun_shadow_normal_offsets[cascade];
@@ -140,6 +144,19 @@ float sun_shadow(vec3 normal)
 	}
 	const int width = 2 * radius + 1;
 	return lit / float(width * width);
+}
+
+/* How much of the sun reaches this point, from 0 in shadow to 1 lit. Beyond the shadow distance, everything is lit. */
+float sun_shadow(vec3 normal)
+{
+	float blend;
+	const uint cascade = sun_shadow_cascade(blend);
+	if (cascade == SUN_SHADOW_CASCADE_COUNT)
+	{
+		return 1.0;
+	}
+	const float lit = sun_shadow_cascade_lit(cascade, normal);
+	return blend > 0.0 ? mix(lit, sun_shadow_cascade_lit(cascade + 1, normal), blend) : lit;
 }
 
 lighting_terms compute_lighting(vec3 normal)
@@ -199,8 +216,11 @@ void main()
 	{
 		const vec3 tints[SUN_SHADOW_CASCADE_COUNT] =
 		    vec3[](vec3(1.0, 0.3, 0.3), vec3(0.3, 1.0, 0.3), vec3(0.3, 0.3, 1.0), vec3(1.0, 1.0, 0.3));
-		const uint cascade = sun_shadow_cascade();
-		color *= cascade < SUN_SHADOW_CASCADE_COUNT ? tints[cascade] : vec3(1.0);
+		float blend;
+		const uint cascade = sun_shadow_cascade(blend);
+		const vec3 tint = cascade < SUN_SHADOW_CASCADE_COUNT ? tints[cascade] : vec3(1.0);
+		const vec3 next_tint = cascade + 1 < SUN_SHADOW_CASCADE_COUNT ? tints[cascade + 1] : vec3(1.0);
+		color *= mix(tint, next_tint, blend);
 	}
 
 #if defined(ALPHA_TO_COVERAGE)
