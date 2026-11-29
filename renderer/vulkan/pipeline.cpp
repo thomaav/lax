@@ -213,6 +213,14 @@ void pipeline::set_dynamic_cull_mode()
 	m_dynamic_state_info.pDynamicStates = m_dynamic_states.data();
 }
 
+void pipeline::set_dynamic_depth_bias()
+{
+	m_rasterizer_info.depthBiasEnable = VK_TRUE;
+	m_dynamic_states.push_back(VK_DYNAMIC_STATE_DEPTH_BIAS);
+	m_dynamic_state_info.dynamicStateCount = m_dynamic_states.size();
+	m_dynamic_state_info.pDynamicStates = m_dynamic_states.data();
+}
+
 void pipeline::set_blend_enable(VkBool32 blend_enable)
 {
 	if (blend_enable)

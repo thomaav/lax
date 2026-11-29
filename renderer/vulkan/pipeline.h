@@ -68,6 +68,9 @@ public:
 	void set_cull_mode(VkCullModeFlags cull_mode);
 	/* The cull mode must then be set with command_buffer::set_cull_mode() after binding the pipeline. */
 	void set_dynamic_cull_mode();
+	/* Offsets the depth written, e.g. to push shadow casters away from the light. The bias must then be set with
+	 * command_buffer::set_depth_bias() after binding the pipeline. */
+	void set_dynamic_depth_bias();
 	void set_blend_enable(VkBool32 blend_enable);
 	/* Alpha only decides sample coverage, so it is not written. */
 	void set_alpha_to_coverage(VkBool32 alpha_to_coverage);

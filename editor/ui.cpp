@@ -341,6 +341,11 @@ void ui::generate_settings()
 		}
 		ImGui::DragFloat("Exposure", &m_editor->m_settings.exposure, 0.05f, -10.0f, 10.0f, "%+.2f EV",
 		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::SeparatorText("Shadow bias");
+		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",
+		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::DragFloat("Slope", &m_editor->m_settings.shadow_depth_bias_slope, 0.05f, 0.0f, 20.0f, "%.2f",
+		                 ImGuiSliderFlags_AlwaysClamp);
 	}
 	ImGui::End();
 }

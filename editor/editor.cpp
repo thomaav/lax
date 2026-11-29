@@ -19,6 +19,8 @@ void editor::build_default_settings()
 	m_settings.enable_grid = false;
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
+	m_settings.shadow_depth_bias_constant = 0.0f;
+	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.exposure = 0.0f;
 	m_settings.tone_mapper = tone_mapper::aces;
 	/* Half the size of RGBA16F, without the alpha and sign bits lit color doesn't need, but rendering to it is optional
@@ -130,6 +132,8 @@ void editor::draw()
 				    if (m_scene.m_sun_shadow_view_projection.has_value())
 				    {
 					    const shadow_uniforms uniforms = { .view_projection = *m_scene.m_sun_shadow_view_projection };
+					    cmd_buf.set_depth_bias(m_settings.shadow_depth_bias_constant,
+					                           m_settings.shadow_depth_bias_slope);
 					    for (const bool masked : { false, true })
 					    {
 						    const vulkan::pipeline &pipeline = masked ? m_scene.m_mesh_pipelines.m_shadow_masked :

@@ -29,6 +29,9 @@ struct settings
 	/* In stops, each doubling or halving the light. */
 	float exposure;
 	tone_mapper tone_mapper;
+	/* Depth bias for shadow casters against shadow acne, see command_buffer::set_depth_bias(). */
+	float shadow_depth_bias_constant;
+	float shadow_depth_bias_slope;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;

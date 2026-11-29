@@ -151,6 +151,12 @@ void command_buffer::set_cull_mode(VkCullModeFlags cull_mode)
 	vkCmdSetCullMode(m_handle, cull_mode);
 }
 
+void command_buffer::set_depth_bias(float constant_factor, float slope_factor)
+{
+	/* A clamp other than 0 needs the depthBiasClamp feature. */
+	vkCmdSetDepthBias(m_handle, constant_factor, /* depthBiasClamp = */ 0.0f, slope_factor);
+}
+
 void command_buffer::set_uniform_buffer(u32 binding, const buffer &buffer, VkPipelineBindPoint bind_point)
 {
 	push_uniform_buffer(binding, buffer.m_handle, 0, VK_WHOLE_SIZE, bind_point);

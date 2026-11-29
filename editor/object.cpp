@@ -110,6 +110,7 @@ void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSa
 	{
 		add_scene_bindings(*pipeline);
 		pipeline->set_dynamic_cull_mode();
+		pipeline->set_dynamic_depth_bias();
 		pipeline->set_color_format(VK_FORMAT_UNDEFINED);
 		pipeline->set_depth_format(shadow_map_format);
 		pipeline->build(context.m_device);

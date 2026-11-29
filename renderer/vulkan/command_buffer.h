@@ -53,6 +53,8 @@ public:
 	void initialize_image(image &image, VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access);
 	void bind_pipeline(const pipeline &pipeline, VkPipelineBindPoint bind_point);
 	void set_cull_mode(VkCullModeFlags cull_mode);
+	/* Adds constant_factor times the smallest depth step, plus slope_factor times the triangle's depth slope. */
+	void set_depth_bias(float constant_factor, float slope_factor);
 	void set_uniform_buffer(u32 binding, const buffer &buffer, VkPipelineBindPoint bind_point);
 	void set_uniform_data(u32 binding, const void *data, VkDeviceSize size, VkPipelineBindPoint bind_point);
 	template <typename T> void set_uniform_data(u32 binding, const T &data, VkPipelineBindPoint bind_point)
