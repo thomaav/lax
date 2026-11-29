@@ -8,6 +8,8 @@
 #pragma clang diagnostic pop
 // clang-format on
 
+#include <vector>
+
 #include <utils/type.h>
 #include <utils/util.h>
 
@@ -26,6 +28,8 @@ struct image_info
 	VkImageUsageFlags m_usage;
 
 	u32 m_layers = 1;
+	/* Six layers viewed as the faces of a cube, rather than as an array. */
+	bool m_cube = false;
 	bool m_mipmapped = false;
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
 };
@@ -68,12 +72,17 @@ public:
 	image_view(const image_view &) = delete;
 	image_view operator=(const image_view &) = delete;
 
+	/* Views every layer: as a cube, an array, or a single image. */
 	void build(device &device, const image &image);
+	/* Views one layer as a single image, such as for rendering into it. */
+	void build_layer(device &device, const image &image, u32 layer);
 
 	VkImageView m_handle = {};
 	const image *m_image = nullptr;
 
 private:
+	void build(device &device, const image &image, VkImageViewType type, u32 base_layer, u32 layer_count);
+
 	VkDevice m_device_handle = {};
 };
 
@@ -90,6 +99,8 @@ public:
 
 	image m_image = {};
 	image_view m_image_view = {};
+	/* For layered images, a view of each layer. */
+	std::vector<uref<image_view>> m_layer_views = {};
 };
 
 struct sampler_info

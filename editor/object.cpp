@@ -43,6 +43,7 @@ void skybox::build(vulkan::context &context, VkFormat color_format, VkSampleCoun
 	                             .m_height = (u32)faces[0].m_height,
 	                             .m_usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
 	                             .m_layers = 6,
+	                             .m_cube = true,
 	                         });
 
 	/* (TODO, thoave01): Add `fill` etc. to texture as well. */

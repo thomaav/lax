@@ -68,6 +68,8 @@ struct render_texture_info
 	u32 width;
 	u32 height;
 	VkSampleCountFlagBits sample_count = VK_SAMPLE_COUNT_1_BIT;
+	/* More than one makes an array texture, with a view of each layer to render into. Barriers cover all layers. */
+	u32 layers = 1;
 };
 
 class render_texture : public render_resource

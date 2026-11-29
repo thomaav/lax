@@ -138,6 +138,7 @@ void render_graph::compile()
 		                                              .m_width = render_texture->m_info->width,
 		                                              .m_height = render_texture->m_info->height,
 		                                              .m_usage = render_texture->m_usage,
+		                                              .m_layers = render_texture->m_info->layers,
 		                                              .m_sample_count = render_texture->m_info->sample_count });
 	}
 

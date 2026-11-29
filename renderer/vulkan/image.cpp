@@ -51,21 +51,21 @@ void image::build(VmaAllocator allocator, const image_info &image_info)
 	m_initialized = false;
 
 	const VkImageCreateInfo create_info = {
-		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,                                                //
-		.pNext = nullptr,                                                                            //
-		.flags = m_info.m_layers == 1 ? (VkImageCreateFlags)0 : VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT, //
-		.imageType = VK_IMAGE_TYPE_2D,                                                               //
-		.format = m_info.m_format,                                                                   //
-		.extent = { m_info.m_width, m_info.m_height, 1 },                                            //
-		.mipLevels = m_mip_levels,                                                                   //
-		.arrayLayers = m_info.m_layers,                                                              //
-		.samples = m_info.m_sample_count,                                                            //
-		.tiling = VK_IMAGE_TILING_OPTIMAL,                                                           //
-		.usage = m_info.m_usage,                                                                     //
-		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,                                                    //
-		.queueFamilyIndexCount = 0,                                                                  //
-		.pQueueFamilyIndices = nullptr,                                                              //
-		.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,                                                  //
+		.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,                                         //
+		.pNext = nullptr,                                                                     //
+		.flags = m_info.m_cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : (VkImageCreateFlags)0, //
+		.imageType = VK_IMAGE_TYPE_2D,                                                        //
+		.format = m_info.m_format,                                                            //
+		.extent = { m_info.m_width, m_info.m_height, 1 },                                     //
+		.mipLevels = m_mip_levels,                                                            //
+		.arrayLayers = m_info.m_layers,                                                       //
+		.samples = m_info.m_sample_count,                                                     //
+		.tiling = VK_IMAGE_TILING_OPTIMAL,                                                    //
+		.usage = m_info.m_usage,                                                              //
+		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,                                             //
+		.queueFamilyIndexCount = 0,                                                           //
+		.pQueueFamilyIndices = nullptr,                                                       //
+		.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,                                           //
 	};
 
 	VmaAllocationCreateInfo alloc_info = {};
@@ -190,13 +190,26 @@ image_view::~image_view()
 
 void image_view::build(device &device, const image &image)
 {
+	const VkImageViewType type = image.m_info.m_cube       ? VK_IMAGE_VIEW_TYPE_CUBE :
+	                             image.m_info.m_layers > 1 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY :
+	                                                         VK_IMAGE_VIEW_TYPE_2D;
+	build(device, image, type, 0, image.m_info.m_layers);
+}
+
+void image_view::build_layer(device &device, const image &image, u32 layer)
+{
+	build(device, image, VK_IMAGE_VIEW_TYPE_2D, layer, 1);
+}
+
+void image_view::build(device &device, const image &image, VkImageViewType type, u32 base_layer, u32 layer_count)
+{
 	m_image = &image;
 
 	VkImageViewCreateInfo create_info = {};
 	create_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 	create_info.image = m_image->m_handle;
 
-	create_info.viewType = m_image->m_info.m_layers == 1 ? VK_IMAGE_VIEW_TYPE_2D : VK_IMAGE_VIEW_TYPE_CUBE;
+	create_info.viewType = type;
 	create_info.format = m_image->m_info.m_format;
 
 	create_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
@@ -207,8 +220,8 @@ void image_view::build(device &device, const image &image)
 	create_info.subresourceRange.aspectMask = get_aspect_from_format(m_image->m_info.m_format);
 	create_info.subresourceRange.baseMipLevel = 0;
 	create_info.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
-	create_info.subresourceRange.baseArrayLayer = 0;
-	create_info.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
+	create_info.subresourceRange.baseArrayLayer = base_layer;
+	create_info.subresourceRange.layerCount = layer_count;
 
 	VULKAN_ASSERT_SUCCESS(vkCreateImageView(device.m_logical.m_handle, &create_info, nullptr, &m_handle));
 
@@ -219,6 +232,14 @@ void texture::build(context &context, const image_info &image_info)
 {
 	m_image.build(context.m_resource_allocator.m_allocator, image_info);
 	m_image_view.build(context.m_device, m_image);
+	if (image_info.m_layers > 1)
+	{
+		for (u32 layer = 0; layer < image_info.m_layers; ++layer)
+		{
+			m_layer_views.push_back(make_uref<image_view>());
+			m_layer_views.back()->build_layer(context.m_device, m_image, layer);
+		}
+	}
 }
 
 sampler::~sampler()
