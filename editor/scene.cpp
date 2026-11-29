@@ -259,7 +259,12 @@ void scene::update_sun_shadow(const settings &settings)
 		const glm::vec3 center = m_camera.get_position() + m_camera.get_forward() * (start + x);
 		/* One shadow map texel's width in world space. */
 		const float texel_size = 2.0f * radius / (float)settings.shadow_map_size;
-		const glm::vec2 light_center = glm::vec2(view * glm::vec4(center, 1.0f));
+		/* Move the sphere's center, as seen by the light, onto a whole texel. The light's view sits at the origin and
+		 * only turns with the light, so texel boundaries then fall on the same places in the world every frame. As the
+		 * camera moves, the box jumps a whole texel at a time, and every texel keeps covering exactly what it covered
+		 * before, instead of sliding over shadow edges. The radius is a whole number of texels, so the box's sides
+		 * land on texel boundaries too. */
+		const glm::vec2 light_center = glm::floor(glm::vec2(view * glm::vec4(center, 1.0f)) / texel_size) * texel_size;
 
 		/* The view looks down -z, so the nearest point has the largest z. */
 		const glm::mat4 projection =
