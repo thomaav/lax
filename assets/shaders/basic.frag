@@ -107,7 +107,9 @@ struct surface
 	/* How much light is reflected off the surface itself when looking at it head on, rising to all of it at grazing
 	 * angles. Around 4% for non-metals, the base color for metals. */
 	vec3 f0;
-	/* glTF's roughness squared, how spread out the directions of the surface's microscopic facets are. */
+	/* glTF's roughness, which looks about evenly spaced between 0 and 1. */
+	float roughness;
+	/* Roughness squared, how spread out the directions of the surface's microscopic facets are. */
 	float alpha;
 };
 
@@ -254,12 +256,32 @@ float sun_shadow(vec3 normal)
 	return mix(lit, next_lit, blend);
 }
 
+/* Karis' analytic fit of the specular BRDF integrated over a uniformly lit hemisphere, as scale and bias to f0. The
+ * same values image-based lighting looks up from a precomputed table. */
+vec2 environment_brdf(float roughness, float n_dot_v)
+{
+	const vec4 c0 = vec4(-1.0, -0.0275, -0.572, 0.022);
+	const vec4 c1 = vec4(1.0, 0.0425, 1.04, -0.04);
+	const vec4 r = roughness * c0 + c1;
+	const float a004 = min(r.x * r.x, exp2(-9.28 * n_dot_v)) * r.x + r.y;
+	return vec2(-1.04, 1.04) * a004 + r.zw;
+}
+
+/* The ambient light comes equally from all directions. The diffuse part scatters it like any other light. The specular
+ * part reflects it off the surface, which matters for metals, which have no diffuse. */
+vec3 ambient_lighting(surface surface, vec3 view_direction)
+{
+	const float n_dot_v = max(dot(surface.normal, view_direction), 0.0001);
+	const vec2 scale_bias = environment_brdf(surface.roughness, n_dot_v);
+	return scene_uniforms.ambient.rgb * (surface.diffuse_color + surface.f0 * scale_bias.x + scale_bias.y);
+}
+
 /* Lights with the normal from the normal map. Shadows are looked up off the actual surface, along its geometric
  * normal: the shadow map holds the triangles, not the bumps. */
 vec3 compute_lighting(surface surface, vec3 geometric_normal)
 {
 	const vec3 view_direction = normalize(scene_uniforms.camera_position.xyz - position);
-	vec3 color = vec3(0.0);
+	vec3 color = ambient_lighting(surface, view_direction);
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
@@ -356,9 +378,9 @@ void main()
 		surface.normal = normal;
 		surface.diffuse_color = base_color.rgb * (1.0 - metallic);
 		surface.f0 = mix(vec3(0.04), base_color.rgb, metallic);
-		const float clamped_roughness = max(roughness, 0.045);
-		surface.alpha = clamped_roughness * clamped_roughness;
-		color = scene_uniforms.ambient.rgb * base_color.rgb + compute_lighting(surface, geometric_normal);
+		surface.roughness = max(roughness, 0.045);
+		surface.alpha = surface.roughness * surface.roughness;
+		color = compute_lighting(surface, geometric_normal);
 	}
 	if (scene_uniforms.material_debug == MATERIAL_DEBUG_OFF && scene_uniforms.sun_shadow_enabled != 0 &&
 	    scene_uniforms.sun_shadow_cascade_debug != 0)
