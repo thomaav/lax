@@ -421,15 +421,54 @@ void ui::generate_debug()
 		ImGui::SetCursorPosX(window_width + (window_width - fps_text_width) * 0.5f);
 		ImGui::Text("FPS %.1f", ImGui::GetIO().Framerate);
 
-		/* The order the render graph runs its passes in this frame, with the number of barriers before each. */
-		std::string pass_order = "Passes:";
-		const char *separator = " ";
-		for (const render_pass *pass : m_editor->m_render_graph.get_execution_order())
+		/* The render graph's passes in the order they run this frame, each with the textures it reads and writes, and
+		 * the barriers it waits at before running. */
+		ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4, 2));
+		constexpr ImGuiTableFlags table_flags =
+		    ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_PadOuterX;
+		if (ImGui::BeginTable("##passes", 2, table_flags))
 		{
-			pass_order += separator + pass->m_name + " [" + std::to_string(pass->get_barrier_count()) + "]";
-			separator = " > ";
+			ImGui::TableSetupColumn("Pass", ImGuiTableColumnFlags_WidthStretch);
+			ImGui::TableSetupColumn("Waits", ImGuiTableColumnFlags_WidthFixed);
+			ImGui::TableHeadersRow();
+			const std::vector<render_pass *> &passes = m_editor->m_render_graph.get_execution_order();
+			for (size_t pass_idx = 0; pass_idx < passes.size(); ++pass_idx)
+			{
+				const render_pass &pass = *passes[pass_idx];
+				ImGui::TableNextRow();
+				ImGui::TableNextColumn();
+				const bool open = ImGui::TreeNodeEx(pass.m_name.c_str(),
+				                                    ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAllColumns |
+				                                        ImGuiTreeNodeFlags_NoTreePushOnOpen,
+				                                    "%zu. %s", pass_idx + 1, pass.m_name.c_str());
+				ImGui::TableNextColumn();
+				ImGui::Text("%zu", pass.get_barrier_count());
+				if (!open)
+				{
+					continue;
+				}
+				/* Less indented than a tree level, so long texture names fit. */
+				constexpr float indent = 12.0f;
+				for (const render_texture_access &access : pass.get_texture_accesses())
+				{
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn();
+					ImGui::Indent(indent);
+					ImGui::TextDisabled("%s", access.is_write() ? "writes" : "reads");
+					/* The window has no item spacing, so add a space between the words. */
+					ImGui::SameLine(0.0f, ImGui::CalcTextSize(" ").x);
+					ImGui::Text("%s", access.texture->m_name.c_str());
+					ImGui::Unindent(indent);
+					ImGui::TableNextColumn();
+					if (access.barrier)
+					{
+						ImGui::Text("1");
+					}
+				}
+			}
+			ImGui::EndTable();
 		}
-		ImGui::TextWrapped("%s", pass_order.c_str());
+		ImGui::PopStyleVar();
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();

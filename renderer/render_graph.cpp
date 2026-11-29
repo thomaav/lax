@@ -151,7 +151,7 @@ static constexpr VkAccessFlags2 write_access_mask = VK_ACCESS_2_COLOR_ATTACHMENT
                                                     VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
                                                     VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
 
-static bool is_write(VkAccessFlags2 access)
+bool render_texture_access::is_write() const
 {
 	return (access & write_access_mask) != 0;
 }
@@ -161,7 +161,7 @@ void render_graph::plan_barriers()
 	for (render_pass *pass : m_execution_order)
 	{
 		pass->m_barriers.clear();
-		for (const render_texture_access &access : pass->m_texture_accesses)
+		for (render_texture_access &access : pass->m_texture_accesses)
 		{
 			render_texture::sync_state &sync = access.texture->m_sync;
 			const vulkan::image &image = access.texture->m_texture->m_image;
@@ -189,7 +189,7 @@ void render_graph::plan_barriers()
 				needed = true;
 				sync.initialized = true;
 			}
-			else if (is_write(access.access))
+			else if (access.is_write())
 			{
 				/* Overwriting: wait for the previous write, so the writes land in order, and for the reads since, so
 				 * they see the old contents. */
@@ -206,12 +206,13 @@ void render_graph::plan_barriers()
 				barrier.srcAccessMask = sync.write_access;
 				needed = !visible && sync.write_stage != VK_PIPELINE_STAGE_2_NONE;
 			}
+			access.barrier = needed;
 			if (needed)
 			{
 				pass->m_barriers.push_back(barrier);
 			}
 
-			if (is_write(access.access))
+			if (access.is_write())
 			{
 				sync.write_stage = access.stage;
 				sync.write_access = access.access & write_access_mask;
@@ -246,7 +247,7 @@ void render_graph::order_render_passes()
 	{
 		for (const render_texture_access &access : m_render_passes[pass_idx]->m_texture_accesses)
 		{
-			(is_write(access.access) ? writers : readers)[access.texture].push_back(pass_idx);
+			(access.is_write() ? writers : readers)[access.texture].push_back(pass_idx);
 		}
 	}
 	for (const auto &[texture, texture_writers] : writers)
@@ -334,6 +335,7 @@ render_texture &render_graph::get_render_texture(std::string_view name)
 	if (it == m_render_textures.end())
 	{
 		it = m_render_textures.emplace(name, make_uref<render_texture>()).first;
+		it->second->m_name = name;
 	}
 	return *it->second;
 }

@@ -80,6 +80,7 @@ public:
 	render_texture operator=(const render_texture &) = delete;
 
 	/* Given by the passes that create it, so a pass that only reads it may be declared before them. */
+	std::string m_name = {};
 	std::optional<render_texture_info> m_info = {};
 	VkImageUsageFlags m_usage = {};
 	uref<vulkan::texture> m_texture = {};
@@ -104,6 +105,10 @@ struct render_texture_access
 	render_texture *texture;
 	VkPipelineStageFlags2 stage;
 	VkAccessFlags2 access;
+	/* Whether compile() placed a barrier for this access before the pass. */
+	bool barrier = false;
+
+	bool is_write() const;
 };
 
 class render_pass
@@ -133,6 +138,10 @@ public:
 	void set_execution(std::function<void(vulkan::command_buffer &)> f);
 
 	/* Barriers recorded before the pass, decided by compile(). */
+	const std::vector<render_texture_access> &get_texture_accesses() const
+	{
+		return m_texture_accesses;
+	}
 	size_t get_barrier_count() const
 	{
 		return m_barriers.size();
