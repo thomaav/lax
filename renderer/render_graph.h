@@ -83,6 +83,19 @@ public:
 	std::optional<render_texture_info> m_info = {};
 	VkImageUsageFlags m_usage = {};
 	uref<vulkan::texture> m_texture = {};
+
+	/* How the physical texture was last used, to decide the barrier before its next use. Kept across frames with the
+	 * physical texture, since each frame's first use must wait for the previous frame's last. */
+	struct sync_state
+	{
+		bool initialized = false;
+		VkPipelineStageFlags2 write_stage = VK_PIPELINE_STAGE_2_NONE;
+		VkAccessFlags2 write_access = VK_ACCESS_2_NONE;
+		/* Reads since the last write, which the write has already been made visible to. */
+		VkPipelineStageFlags2 read_stage = VK_PIPELINE_STAGE_2_NONE;
+		VkAccessFlags2 read_access = VK_ACCESS_2_NONE;
+	};
+	sync_state m_sync = {};
 };
 
 /* How a pass uses a texture: the pipeline stages that touch it, and how. */
@@ -119,6 +132,12 @@ public:
 
 	void set_execution(std::function<void(vulkan::command_buffer &)> f);
 
+	/* Barriers recorded before the pass, decided by compile(). */
+	size_t get_barrier_count() const
+	{
+		return m_barriers.size();
+	}
+
 	const std::string m_name;
 
 private:
@@ -131,13 +150,16 @@ private:
 
 	/* Resources. */
 	std::vector<render_texture_access> m_texture_accesses = {};
+	std::vector<VkImageMemoryBarrier2> m_barriers = {};
 };
 
 /* Passes and resources are declared anew every frame, between reset() and compile(). The physical resources behind
  * them persist across frames, and are only recreated when their declaration changes.
  *
  * compile() orders the passes by how they use textures: passes that write a texture run in the order they were
- * declared, and all of them before any pass that only reads it, wherever that pass was declared. */
+ * declared, and all of them before any pass that only reads it, wherever that pass was declared. It then places
+ * barriers only where a pass uses a texture in a way that conflicts with its previous use, so passes that don't
+ * share textures can overlap on the GPU. */
 class render_graph
 {
 public:
@@ -168,6 +190,7 @@ public:
 private:
 	void release_textures(render_graph_map<uref<render_texture>> &render_textures);
 	void order_render_passes();
+	void plan_barriers();
 
 	vulkan::context &m_context;
 

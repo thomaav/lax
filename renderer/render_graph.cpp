@@ -129,6 +129,7 @@ void render_graph::compile()
 		    previous->second->m_info == render_texture->m_info && previous->second->m_usage == render_texture->m_usage)
 		{
 			render_texture->m_texture = std::move(previous->second->m_texture);
+			render_texture->m_sync = previous->second->m_sync;
 			continue;
 		}
 
@@ -142,15 +143,88 @@ void render_graph::compile()
 
 	release_textures(m_previous_render_textures);
 	order_render_passes();
+	plan_barriers();
 }
+
+static constexpr VkAccessFlags2 write_access_mask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
+                                                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
+                                                    VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
+                                                    VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
 
 static bool is_write(VkAccessFlags2 access)
 {
-	constexpr VkAccessFlags2 write_access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT |
-	                                        VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT |
-	                                        VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_WRITE_BIT |
-	                                        VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
-	return (access & write_access) != 0;
+	return (access & write_access_mask) != 0;
+}
+
+void render_graph::plan_barriers()
+{
+	for (render_pass *pass : m_execution_order)
+	{
+		pass->m_barriers.clear();
+		for (const render_texture_access &access : pass->m_texture_accesses)
+		{
+			render_texture::sync_state &sync = access.texture->m_sync;
+			const vulkan::image &image = access.texture->m_texture->m_image;
+			/* Layouts stay GENERAL, so barriers only order the accesses and make writes visible. */
+			VkImageMemoryBarrier2 barrier = {
+				.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+				.pNext = nullptr,
+				.srcStageMask = VK_PIPELINE_STAGE_2_NONE,
+				.srcAccessMask = VK_ACCESS_2_NONE,
+				.dstStageMask = access.stage,
+				.dstAccessMask = access.access,
+				.oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+				.newLayout = VK_IMAGE_LAYOUT_GENERAL,
+				.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+				.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+				.image = image.m_handle,
+				.subresourceRange = image.get_subresource_range(),
+			};
+
+			bool needed = false;
+			if (!sync.initialized)
+			{
+				/* A new image has no contents to keep, it only needs moving to GENERAL. */
+				barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+				needed = true;
+				sync.initialized = true;
+			}
+			else if (is_write(access.access))
+			{
+				/* Overwriting: wait for the previous write, so the writes land in order, and for the reads since, so
+				 * they see the old contents. */
+				barrier.srcStageMask = sync.write_stage | sync.read_stage;
+				barrier.srcAccessMask = sync.write_access;
+				needed = barrier.srcStageMask != VK_PIPELINE_STAGE_2_NONE;
+			}
+			else
+			{
+				/* Reading: wait for the last write, unless an earlier barrier already made it visible to these
+				 * stages and accesses. */
+				const bool visible = (access.stage & ~sync.read_stage) == 0 && (access.access & ~sync.read_access) == 0;
+				barrier.srcStageMask = sync.write_stage;
+				barrier.srcAccessMask = sync.write_access;
+				needed = !visible && sync.write_stage != VK_PIPELINE_STAGE_2_NONE;
+			}
+			if (needed)
+			{
+				pass->m_barriers.push_back(barrier);
+			}
+
+			if (is_write(access.access))
+			{
+				sync.write_stage = access.stage;
+				sync.write_access = access.access & write_access_mask;
+				sync.read_stage = VK_PIPELINE_STAGE_2_NONE;
+				sync.read_access = VK_ACCESS_2_NONE;
+			}
+			else
+			{
+				sync.read_stage |= access.stage;
+				sync.read_access |= access.access;
+			}
+		}
+	}
 }
 
 void render_graph::order_render_passes()
@@ -216,21 +290,12 @@ void render_graph::order_render_passes()
 
 void render_graph::execute(vulkan::command_buffer &cmd_buf)
 {
-	for (const auto &[_, render_texture] : m_render_textures)
-	{
-		vulkan::image &image = render_texture->m_texture->m_image;
-		if (!image.m_initialized)
-		{
-			cmd_buf.initialize_image(image, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-			                         VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
-		}
-	}
-
 	for (render_pass *render_pass : m_execution_order)
 	{
-		cmd_buf.memory_barrier(VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
-		                       VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-		                       VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+		if (!render_pass->m_barriers.empty())
+		{
+			cmd_buf.image_barriers(render_pass->m_barriers);
+		}
 		render_pass->execute(cmd_buf);
 	}
 }

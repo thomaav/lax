@@ -101,6 +101,22 @@ void command_buffer::memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFla
 	vkCmdPipelineBarrier2(m_handle, &dependency_info);
 }
 
+void command_buffer::image_barriers(const std::vector<VkImageMemoryBarrier2> &barriers)
+{
+	const VkDependencyInfo dependency_info = {
+		.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+		.pNext = nullptr,
+		.dependencyFlags = 0,
+		.memoryBarrierCount = 0,
+		.pMemoryBarriers = nullptr,
+		.bufferMemoryBarrierCount = 0,
+		.pBufferMemoryBarriers = nullptr,
+		.imageMemoryBarrierCount = (u32)barriers.size(),
+		.pImageMemoryBarriers = barriers.data(),
+	};
+	vkCmdPipelineBarrier2(m_handle, &dependency_info);
+}
+
 void command_buffer::transition_image_layout(const image &image, VkImageLayout old_layout, VkImageLayout new_layout,
                                              VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
                                              VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access)

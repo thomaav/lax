@@ -47,6 +47,8 @@ public:
 	void end();
 	void memory_barrier(VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access, VkPipelineStageFlags2 dst_stage,
 	                    VkAccessFlags2 dst_access);
+	/* Records several barriers as one, so they wait together. */
+	void image_barriers(const std::vector<VkImageMemoryBarrier2> &barriers);
 	void transition_image_layout(const image &image, VkImageLayout old_layout, VkImageLayout new_layout,
 	                             VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
 	                             VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access);

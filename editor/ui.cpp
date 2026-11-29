@@ -405,12 +405,12 @@ void ui::generate_debug()
 		ImGui::SetCursorPosX(window_width + (window_width - fps_text_width) * 0.5f);
 		ImGui::Text("FPS %.1f", ImGui::GetIO().Framerate);
 
-		/* The order the render graph runs its passes in this frame. */
+		/* The order the render graph runs its passes in this frame, with the number of barriers before each. */
 		std::string pass_order = "Passes:";
 		const char *separator = " ";
 		for (const render_pass *pass : m_editor->m_render_graph.get_execution_order())
 		{
-			pass_order += separator + pass->m_name;
+			pass_order += separator + pass->m_name + " [" + std::to_string(pass->get_barrier_count()) + "]";
 			separator = " > ";
 		}
 		ImGui::TextWrapped("%s", pass_order.c_str());
