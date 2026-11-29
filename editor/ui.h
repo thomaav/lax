@@ -40,6 +40,13 @@ private:
 	u64 m_newest_bucket = 0;
 };
 
+/* A texture registered with ImGui, re-registered when the render graph recreates it. */
+struct ui_texture
+{
+	VkImageView m_image_view = VK_NULL_HANDLE;
+	VkDescriptorSet m_descriptor_set = VK_NULL_HANDLE;
+};
+
 class ui
 {
 public:
@@ -50,7 +57,7 @@ public:
 	ui operator=(const ui &) = delete;
 
 	void build(editor &editor);
-	void generate_frame(const vulkan::texture &viewport_texture);
+	void generate_frame(const vulkan::texture &viewport_texture, const vulkan::texture &shadow_map_texture);
 	void draw(vulkan::command_buffer &command_buffer);
 
 private:
@@ -61,14 +68,14 @@ private:
 	void generate_settings();
 	void generate_debug();
 	void generate_viewport();
-	void update_viewport_texture(const vulkan::texture &viewport_texture);
+	void update_texture(ui_texture &ui_texture, const vulkan::texture &texture);
 
 	editor *m_editor = nullptr;
 	/* The entity whose properties are shown, picked in the scene tree. */
 	std::optional<u64> m_selected_entity = {};
 
-	VkImageView m_viewport_image_view = VK_NULL_HANDLE;
-	VkDescriptorSet m_viewport_descriptor_set = VK_NULL_HANDLE;
+	ui_texture m_viewport_texture = {};
+	ui_texture m_shadow_map_texture = {};
 
 	std::optional<frame_time_history::clock::time_point> m_last_frame_time = {};
 	float m_frame_time_ms = 0.0f;

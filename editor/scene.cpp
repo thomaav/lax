@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "scene.h"
 
 static vulkan::sampler_info get_mesh_sampler_info(const settings &settings)
@@ -14,7 +16,7 @@ void scene::build(vulkan::context &context, const settings &settings)
 	m_camera.build(camera_position, camera_target);
 
 	/* Static mesh objects. */
-	m_mesh_pipelines.build(context, settings.hdr_color_format, settings.sample_count);
+	m_mesh_pipelines.build(context, settings.hdr_color_format, settings.sample_count, sun_shadow_map_format);
 	m_mesh_sampler_info = get_mesh_sampler_info(settings);
 	m_mesh_sampler.build(context.m_device, m_mesh_sampler_info);
 	ref<assets::model> sponza = make_ref<assets::model>();
@@ -124,6 +126,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 			};
 		}
 	}
+	update_sun_shadow();
 
 	/* Update materials. */
 	m_mesh_pipelines.m_alpha_to_coverage = settings.enable_alpha_to_coverage;
@@ -147,6 +150,45 @@ void scene::update(vulkan::context &context, const settings &settings)
 		m_mesh_sampler_info = mesh_sampler_info;
 		m_mesh_sampler.update(context, m_mesh_sampler_info);
 	}
+}
+
+void scene::update_sun_shadow()
+{
+	m_sun_shadow_view_projection.reset();
+	if (m_uniforms.directional_light_count == 0 || m_static_mesh_storage.empty())
+	{
+		return;
+	}
+
+	/* The sun's rays are parallel, so its shadow map is an orthographic projection looking along them. Only the
+	 * direction matters, so the view sits at the origin. lookAt needs an up vector that isn't parallel to it. */
+	const glm::vec3 towards_light = glm::vec3(m_uniforms.directional_lights[0].direction);
+	const glm::vec3 up = std::abs(towards_light.y) > 0.999f ? glm::vec3(1.0f, 0.0f, 0.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+	const glm::mat4 view = glm::lookAt(glm::vec3(0.0f), -towards_light, up);
+
+	/* Fit the projection tightly around every mesh's bounding box, as seen by the light, so the whole scene casts
+	 * shadows and no resolution is spent on empty space. */
+	glm::vec3 light_min = glm::vec3(std::numeric_limits<float>::max());
+	glm::vec3 light_max = glm::vec3(std::numeric_limits<float>::lowest());
+	for (const auto &[e, static_mesh] : m_static_mesh_storage)
+	{
+		const glm::mat4 model_to_light = view * static_mesh->m_uniforms.model;
+		for (u32 corner = 0; corner < 8; ++corner)
+		{
+			const glm::vec3 position =
+			    glm::vec3(corner & 1 ? static_mesh->m_bounds_max.x : static_mesh->m_bounds_min.x,
+			              corner & 2 ? static_mesh->m_bounds_max.y : static_mesh->m_bounds_min.y,
+			              corner & 4 ? static_mesh->m_bounds_max.z : static_mesh->m_bounds_min.z);
+			const glm::vec3 light_position = glm::vec3(model_to_light * glm::vec4(position, 1.0f));
+			light_min = glm::min(light_min, light_position);
+			light_max = glm::max(light_max, light_position);
+		}
+	}
+
+	/* The view looks down -z, so the nearest point has the largest z. */
+	const glm::mat4 projection =
+	    glm::orthoRH_ZO(light_min.x, light_max.x, light_min.y, light_max.y, -light_max.z, -light_min.z);
+	m_sun_shadow_view_projection = projection * view;
 }
 
 entity scene::create_entity()

@@ -63,7 +63,8 @@ public:
 	mesh_pipelines(const mesh_pipelines &) = delete;
 	mesh_pipelines operator=(const mesh_pipelines &) = delete;
 
-	void build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count);
+	void build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count,
+	           VkFormat shadow_map_format);
 	void update(vulkan::context &context, VkSampleCountFlagBits sample_count);
 
 	/* Alpha to coverage needs multiple samples. Without, masked fragments are discarded at the cutoff. */
@@ -74,6 +75,9 @@ public:
 	vulkan::pipeline m_opaque = {};
 	vulkan::pipeline m_masked = {};
 	vulkan::pipeline m_masked_alpha_to_coverage = {};
+	/* Depth only, for rendering shadow maps. */
+	vulkan::pipeline m_shadow_opaque = {};
+	vulkan::pipeline m_shadow_masked = {};
 
 private:
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
@@ -91,6 +95,8 @@ public:
 	void build(vulkan::context &context, ref<assets::model> model, const mesh_pipelines &pipelines,
 	           const vulkan::sampler &sampler);
 	void draw(vulkan::command_buffer &command_buffer) override;
+	/* Draws the opaque or the masked meshes into a shadow map, with the matching shadow pipeline already bound. */
+	void draw_shadow(vulkan::command_buffer &command_buffer, bool masked);
 
 	struct gpu_mesh
 	{
@@ -110,6 +116,12 @@ public:
 	const vulkan::sampler *m_sampler = nullptr;
 	/* Places the whole model in the world, on top of each mesh's own transform. */
 	object_uniforms m_uniforms = { .model = glm::mat4(1.0f) };
+	/* Bounding box of all meshes, in model space. */
+	glm::vec3 m_bounds_min = glm::vec3(0.0f);
+	glm::vec3 m_bounds_max = glm::vec3(0.0f);
+
+private:
+	void draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_idx, bool bind_texture);
 };
 
 class camera

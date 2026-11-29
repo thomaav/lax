@@ -81,6 +81,73 @@ void editor::draw()
 
 	m_render_graph.reset();
 	{
+		/* The scene's depth as seen from the sun. Nothing reads it yet, except the debug window. */
+		render_pass &sun_shadow = m_render_graph.add_render_pass("sun_shadow");
+		{
+			render_texture &shadow_map =
+			    sun_shadow.add_depth_stencil_texture("sun_shadow_map", {
+			                                                               .format = sun_shadow_map_format,
+			                                                               .width = sun_shadow_map_size,
+			                                                               .height = sun_shadow_map_size,
+			                                                           });
+			sun_shadow.set_execution(
+			    [&](vulkan::command_buffer &cmd_buf)
+			    {
+				    /* Flipped like the scene's viewport, so triangles keep their winding for culling. */
+				    const float size = (float)sun_shadow_map_size;
+				    VkViewport viewport = { 0.0f, size, size, -size, 0.0f, 1.0f };
+				    VkRect2D scissor = { { 0, 0 }, { sun_shadow_map_size, sun_shadow_map_size } };
+				    vkCmdSetViewport(cmd_buf.m_handle, 0, 1, &viewport);
+				    vkCmdSetScissor(cmd_buf.m_handle, 0, 1, &scissor);
+
+				    VkClearValue clear_depth = {};
+				    clear_depth.depthStencil = { 1.0f, 0 };
+				    const VkRenderingAttachmentInfo depth_attachment = {
+					    .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,     //
+					    .pNext = nullptr,                                         //
+					    .imageView = shadow_map.m_texture->m_image_view.m_handle, //
+					    .imageLayout = VK_IMAGE_LAYOUT_GENERAL,                   //
+					    .resolveMode = VK_RESOLVE_MODE_NONE,                      //
+					    .resolveImageView = VK_NULL_HANDLE,                       //
+					    .resolveImageLayout = VK_IMAGE_LAYOUT_UNDEFINED,          //
+					    .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,                    //
+					    .storeOp = VK_ATTACHMENT_STORE_OP_STORE,                  //
+					    .clearValue = clear_depth,                                //
+				    };
+				    const VkRenderingInfo rendering_info = {
+					    .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,                                //
+					    .pNext = nullptr,                                                         //
+					    .flags = 0,                                                               //
+					    .renderArea = { { 0, 0 }, { sun_shadow_map_size, sun_shadow_map_size } }, //
+					    .layerCount = 1,                                                          //
+					    .viewMask = 0,                                                            //
+					    .colorAttachmentCount = 0,                                                //
+					    .pColorAttachments = nullptr,                                             //
+					    .pDepthAttachment = &depth_attachment,                                    //
+					    .pStencilAttachment = nullptr,                                            //
+				    };
+				    vkCmdBeginRendering(cmd_buf.m_handle, &rendering_info);
+				    if (m_scene.m_sun_shadow_view_projection.has_value())
+				    {
+					    const shadow_uniforms uniforms = { .view_projection = *m_scene.m_sun_shadow_view_projection };
+					    /* The two pipelines' layouts differ, the masked one also has the base color texture, so the
+					     * uniforms are set again after binding each. */
+					    for (const bool masked : { false, true })
+					    {
+						    const vulkan::pipeline &pipeline = masked ? m_scene.m_mesh_pipelines.m_shadow_masked :
+						                                                m_scene.m_mesh_pipelines.m_shadow_opaque;
+						    cmd_buf.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    cmd_buf.set_uniform_data(0, uniforms, VK_PIPELINE_BIND_POINT_GRAPHICS);
+						    for (auto &[e, static_mesh] : m_scene.m_static_mesh_storage)
+						    {
+							    static_mesh->draw_shadow(cmd_buf, masked);
+						    }
+					    }
+				    }
+				    vkCmdEndRendering(cmd_buf.m_handle);
+			    });
+		}
+
 		render_pass &rp1 = m_render_graph.add_render_pass("rp1");
 		{
 			const bool msaa = m_settings.sample_count != VK_SAMPLE_COUNT_1_BIT;
@@ -256,6 +323,7 @@ void editor::draw()
 		render_pass &rp2 = m_render_graph.add_render_pass("ui");
 		{
 			rp2.add_sampled_texture("viewport_resolve");
+			rp2.add_sampled_texture("sun_shadow_map");
 			rp2.set_execution(
 			    [&](vulkan::command_buffer &cmd_buf)
 			    {
@@ -298,7 +366,8 @@ void editor::draw()
 	}
 	m_render_graph.compile();
 	/* The UI is generated after compile(), so it can show the viewport texture rendered this frame. */
-	m_ui.generate_frame(*m_render_graph.get_render_texture("viewport_resolve").m_texture);
+	m_ui.generate_frame(*m_render_graph.get_render_texture("viewport_resolve").m_texture,
+	                    *m_render_graph.get_render_texture("sun_shadow_map").m_texture);
 	m_render_graph.execute(m_context.get_command_buffer());
 	m_context.end_frame();
 }

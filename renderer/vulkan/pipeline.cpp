@@ -238,6 +238,10 @@ void pipeline::set_color_format(VkFormat format)
 {
 	m_color_format = format;
 	m_rendering_info.pColorAttachmentFormats = &m_color_format;
+	/* Depth only pipelines, such as for shadow maps, have no color attachment. */
+	const u32 color_attachment_count = format == VK_FORMAT_UNDEFINED ? 0 : 1;
+	m_rendering_info.colorAttachmentCount = color_attachment_count;
+	m_blending_info.attachmentCount = color_attachment_count;
 }
 
 void pipeline::set_depth_format(VkFormat format)

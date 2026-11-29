@@ -89,10 +89,11 @@ void ui::build(editor &editor)
 	ImGui_ImplVulkan_Init(&init_info);
 }
 
-void ui::generate_frame(const vulkan::texture &viewport_texture)
+void ui::generate_frame(const vulkan::texture &viewport_texture, const vulkan::texture &shadow_map_texture)
 {
 	assert_if(nullptr == m_editor, "UI has no editor reference");
-	update_viewport_texture(viewport_texture);
+	update_texture(m_viewport_texture, viewport_texture);
+	update_texture(m_shadow_map_texture, shadow_map_texture);
 
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -378,6 +379,10 @@ void ui::generate_debug()
 		float fps_text_width = ImGui::CalcTextSize("FPS %.1f").x;
 		ImGui::SetCursorPosX(window_width + (window_width - fps_text_width) * 0.5f);
 		ImGui::Text("FPS %.1f", ImGui::GetIO().Framerate);
+
+		/* The sun's shadow map, square, as wide as the window. A depth image samples as red only. */
+		const float shadow_map_width = ImGui::GetContentRegionAvail().x;
+		ImGui::Image((ImTextureID)m_shadow_map_texture.m_descriptor_set, ImVec2(shadow_map_width, shadow_map_width));
 	}
 	ImGui::End();
 	ImGui::PopStyleVar();
@@ -392,7 +397,7 @@ void ui::generate_viewport()
 	{
 		/* The texture shown was rendered at last frame's size, so a resize shows it stretched for a frame. */
 		const ImVec2 size = ImGui::GetContentRegionAvail();
-		ImGui::Image((ImTextureID)m_viewport_descriptor_set, size);
+		ImGui::Image((ImTextureID)m_viewport_texture.m_descriptor_set, size);
 
 		/* ImGui works in window coordinates, the viewport is rendered in pixels. */
 		const ImVec2 scale = ImGui::GetIO().DisplayFramebufferScale;
@@ -403,19 +408,19 @@ void ui::generate_viewport()
 	ImGui::PopStyleVar();
 }
 
-void ui::update_viewport_texture(const vulkan::texture &viewport_texture)
+void ui::update_texture(ui_texture &ui_texture, const vulkan::texture &texture)
 {
-	if (viewport_texture.m_image_view.m_handle == m_viewport_image_view)
+	if (texture.m_image_view.m_handle == ui_texture.m_image_view)
 	{
 		return;
 	}
 
-	if (VK_NULL_HANDLE != m_viewport_descriptor_set)
+	if (VK_NULL_HANDLE != ui_texture.m_descriptor_set)
 	{
-		m_editor->m_context.defer_destroy([descriptor_set = m_viewport_descriptor_set]()
+		m_editor->m_context.defer_destroy([descriptor_set = ui_texture.m_descriptor_set]()
 		                                  { ImGui_ImplVulkan_RemoveTexture(descriptor_set); });
 	}
-	m_viewport_image_view = viewport_texture.m_image_view.m_handle;
-	m_viewport_descriptor_set = ImGui_ImplVulkan_AddTexture(m_editor->m_context.m_default_sampler.m_handle,
-	                                                        m_viewport_image_view, VK_IMAGE_LAYOUT_GENERAL);
+	ui_texture.m_image_view = texture.m_image_view.m_handle;
+	ui_texture.m_descriptor_set = ImGui_ImplVulkan_AddTexture(m_editor->m_context.m_default_sampler.m_handle,
+	                                                          ui_texture.m_image_view, VK_IMAGE_LAYOUT_GENERAL);
 }

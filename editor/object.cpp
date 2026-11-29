@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <future>
+#include <limits>
 
 #include <platform/input.h>
 #include <renderer/vulkan/context.h>
@@ -68,7 +69,8 @@ void skybox::update_material(vulkan::context &context, VkSampleCountFlagBits sam
 	m_pipeline.update(context);
 }
 
-void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count)
+void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSampleCountFlagBits sample_count,
+                           VkFormat shadow_map_format)
 {
 	/* Masked materials get their own fragment shader, since a shader that can discard prevents some early depth test
 	 * optimizations even for fragments it keeps. */
@@ -89,6 +91,19 @@ void mesh_pipelines::build(vulkan::context &context, VkFormat color_format, VkSa
 		pipeline->build(context.m_device);
 	}
 	m_sample_count = sample_count;
+
+	/* Opaque meshes need no fragment shader for depth alone. */
+	m_shadow_opaque.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/shadow.vert.spv");
+	m_shadow_masked.add_shader(context.m_device, VK_SHADER_STAGE_VERTEX_BIT, "bin/assets/shaders/shadow.vert.spv");
+	m_shadow_masked.add_shader(context.m_device, VK_SHADER_STAGE_FRAGMENT_BIT,
+	                           "bin/assets/shaders/shadow_mask.frag.spv");
+	for (vulkan::pipeline *pipeline : { &m_shadow_opaque, &m_shadow_masked })
+	{
+		pipeline->set_dynamic_cull_mode();
+		pipeline->set_color_format(VK_FORMAT_UNDEFINED);
+		pipeline->set_depth_format(shadow_map_format);
+		pipeline->build(context.m_device);
+	}
 }
 
 void mesh_pipelines::update(vulkan::context &context, VkSampleCountFlagBits sample_count)
@@ -115,9 +130,17 @@ void static_mesh::build(vulkan::context &context, ref<assets::model> model, cons
 
 	/* Vertex and index buffers. */
 	m_meshes.reserve(m_model->m_meshes.size());
+	m_bounds_min = glm::vec3(std::numeric_limits<float>::max());
+	m_bounds_max = glm::vec3(std::numeric_limits<float>::lowest());
 	for (const assets::mesh &mesh : m_model->m_meshes)
 	{
 		gpu_mesh &gpu_mesh = m_meshes.emplace_back();
+		for (const vertex &vertex : mesh.m_vertices)
+		{
+			const glm::vec3 position = glm::vec3(mesh.m_transform * glm::vec4(vertex.position, 1.0f));
+			m_bounds_min = glm::min(m_bounds_min, position);
+			m_bounds_max = glm::max(m_bounds_max, position);
+		}
 
 		const VkDeviceSize vertices_size = sizeof(mesh.m_vertices[0]) * mesh.m_vertices.size();
 		gpu_mesh.m_vertex_buffer = context.m_resource_allocator.allocate_buffer(
@@ -168,7 +191,6 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 		{
 			const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
 			const assets::material &material = m_model->m_materials[mesh.m_material];
-			const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
 			if ((material.m_alpha_mode == assets::alpha_mode::mask) != masked)
 			{
 				continue;
@@ -180,24 +202,49 @@ void static_mesh::draw(vulkan::command_buffer &command_buffer)
 				command_buffer.bind_pipeline(pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 				bound_pipeline = &pipeline;
 			}
-			command_buffer.set_cull_mode(material.m_double_sided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT);
-
-			const mesh_uniforms uniforms = {
-				.model = m_uniforms.model * mesh.m_transform,
-				.base_color_factor = material.m_base_color_factor,
-				.alpha_cutoff = material.m_alpha_cutoff,
-			};
-			command_buffer.push_constants(uniforms);
-			constexpr VkDeviceSize offset = 0;
-			vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
-			vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
-			command_buffer.set_texture(1, *m_textures[material.m_base_color_image], *m_sampler,
-			                           VK_PIPELINE_BIND_POINT_GRAPHICS);
-			vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
-			                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
-			                 /* firstInstance = */ 0);
+			draw_mesh(command_buffer, mesh_idx, /* bind_texture = */ true);
 		}
 	}
+}
+
+void static_mesh::draw_shadow(vulkan::command_buffer &command_buffer, bool masked)
+{
+	for (size_t mesh_idx = 0; mesh_idx < m_meshes.size(); ++mesh_idx)
+	{
+		const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
+		const assets::material &material = m_model->m_materials[mesh.m_material];
+		if ((material.m_alpha_mode == assets::alpha_mode::mask) == masked)
+		{
+			/* Only the masked shadow pipeline samples the base color, for its alpha. */
+			draw_mesh(command_buffer, mesh_idx, /* bind_texture = */ masked);
+		}
+	}
+}
+
+void static_mesh::draw_mesh(vulkan::command_buffer &command_buffer, size_t mesh_idx, bool bind_texture)
+{
+	const assets::mesh &mesh = m_model->m_meshes[mesh_idx];
+	const assets::material &material = m_model->m_materials[mesh.m_material];
+	const gpu_mesh &gpu_mesh = m_meshes[mesh_idx];
+
+	command_buffer.set_cull_mode(material.m_double_sided ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT);
+	const mesh_uniforms uniforms = {
+		.model = m_uniforms.model * mesh.m_transform,
+		.base_color_factor = material.m_base_color_factor,
+		.alpha_cutoff = material.m_alpha_cutoff,
+	};
+	command_buffer.push_constants(uniforms);
+	constexpr VkDeviceSize offset = 0;
+	vkCmdBindVertexBuffers(command_buffer.m_handle, 0, 1, &gpu_mesh.m_vertex_buffer.m_handle, &offset);
+	vkCmdBindIndexBuffer(command_buffer.m_handle, gpu_mesh.m_index_buffer.m_handle, 0, gpu_mesh.m_index_type);
+	if (bind_texture)
+	{
+		command_buffer.set_texture(1, *m_textures[material.m_base_color_image], *m_sampler,
+		                           VK_PIPELINE_BIND_POINT_GRAPHICS);
+	}
+	vkCmdDrawIndexed(command_buffer.m_handle, gpu_mesh.m_index_count,
+	                 /* instanceCount = */ 1, /* firstIndex = */ 0, /* vertexOffset = */ 0,
+	                 /* firstInstance = */ 0);
 }
 
 void camera::build(glm::vec3 position, glm::vec3 target)

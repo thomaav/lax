@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 
 #include <assets/image.h>
@@ -21,6 +22,15 @@ template <typename T> using estorage = std::unordered_map<entity, T>;
 static constexpr u32 max_directional_lights = 4;
 static constexpr u32 max_point_lights = 16;
 static constexpr u32 max_spot_lights = 16;
+
+static constexpr VkFormat sun_shadow_map_format = VK_FORMAT_D32_SFLOAT;
+static constexpr u32 sun_shadow_map_size = 2048;
+
+/* Laid out to match std140, for shadow.vert. */
+struct shadow_uniforms
+{
+	glm::mat4 view_projection;
+};
 
 struct gpu_directional_light
 {
@@ -84,6 +94,8 @@ public:
 
 	camera m_camera = {};
 	scene_uniforms m_uniforms = {};
+	/* From world space to the sun's shadow map, for the light in directional_lights[0]. Empty without one. */
+	std::optional<glm::mat4> m_sun_shadow_view_projection = {};
 	vulkan::pipeline *m_default_pipeline = nullptr;
 
 	entity create_entity();
@@ -101,6 +113,8 @@ public:
 	vulkan::pipeline m_grid_pipeline = {};
 
 private:
+	void update_sun_shadow();
+
 	entity m_entity = 0;
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;
 	vulkan::sampler_info m_mesh_sampler_info = {};
