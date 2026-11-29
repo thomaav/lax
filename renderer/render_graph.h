@@ -157,7 +157,8 @@ private:
  * them persist across frames, and are only recreated when their declaration changes.
  *
  * compile() orders the passes by how they use textures: passes that write a texture run in the order they were
- * declared, and all of them before any pass that only reads it, wherever that pass was declared. It then places
+ * declared, and all of them before any pass that only reads it, wherever that pass was declared. Independent passes
+ * are moved between dependent ones where possible, to give the GPU work to overlap. It then places
  * barriers only where a pass uses a texture in a way that conflicts with its previous use, so passes that don't
  * share textures can overlap on the GPU. */
 class render_graph

@@ -264,21 +264,32 @@ void render_graph::order_render_passes()
 		}
 	}
 
-	/* Repeatedly run a pass whose dependencies have all run. Of those, the earliest declared. */
+	/* Repeatedly run a pass whose dependencies have all run. Prefer one that doesn't depend on the pass just run, so
+	 * the GPU can overlap the two instead of waiting at a barrier between them. Otherwise, the earliest declared. */
 	m_execution_order.clear();
 	std::vector<bool> scheduled(pass_count, false);
+	size_t previous = pass_count;
 	while (m_execution_order.size() < pass_count)
 	{
 		size_t next = pass_count;
+		bool next_waits = true;
 		for (size_t pass_idx = 0; pass_idx < pass_count; ++pass_idx)
 		{
-			if (!scheduled[pass_idx] && dependency_count[pass_idx] == 0)
+			if (scheduled[pass_idx] || dependency_count[pass_idx] != 0)
+			{
+				continue;
+			}
+			const bool waits = previous != pass_count &&
+			                   std::find(dependents[previous].begin(), dependents[previous].end(), pass_idx) !=
+			                       dependents[previous].end();
+			if (next == pass_count || (next_waits && !waits))
 			{
 				next = pass_idx;
-				break;
+				next_waits = waits;
 			}
 		}
 		assert_if(next == pass_count, "Render passes depend on each other in a cycle");
+		previous = next;
 		scheduled[next] = true;
 		m_execution_order.push_back(m_render_passes[next].get());
 		for (size_t dependent : dependents[next])
