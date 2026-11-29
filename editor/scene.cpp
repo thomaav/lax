@@ -262,19 +262,35 @@ void scene::update_sun_shadow(const settings &settings)
 		const float radius = std::sqrt(
 		    std::max(x * x + start_radius * start_radius, (length - x) * (length - x) + end_radius * end_radius));
 		const glm::vec3 center = m_camera.get_position() + m_camera.get_forward() * (start + x);
-		/* One shadow map texel's width in world space. */
-		const float texel_size = 2.0f * radius / (float)settings.shadow_map_size;
-		/* Move the sphere's center, as seen by the light, onto a whole texel. The light's view sits at the origin and
-		 * only turns with the light, so texel boundaries then fall on the same places in the world every frame. As the
-		 * camera moves, the box jumps a whole texel at a time, and every texel keeps covering exactly what it covered
-		 * before, instead of sliding over shadow edges. The radius is a whole number of texels, so the box's sides
-		 * land on texel boundaries too. */
-		const glm::vec2 light_center = glm::floor(glm::vec2(view * glm::vec4(center, 1.0f)) / texel_size) * texel_size;
+
+		/* Half the width of the square the shadow map covers, as seen by the light, and its center. */
+		float half_size = radius;
+		glm::vec2 light_center = glm::vec2(view * glm::vec4(center, 1.0f));
+		float texel_size = 2.0f * half_size / (float)settings.shadow_map_size;
+		const glm::vec2 scene_size = glm::vec2(scene_max - scene_min);
+		if (std::max(scene_size.x, scene_size.y) < 2.0f * radius)
+		{
+			/* The whole scene fits in a smaller square than the sphere's, so cover that instead: nothing outside it
+			 * casts or receives shadows. It only moves when the light turns or the scene changes, not with the camera,
+			 * so it's as stable as the sphere. */
+			half_size = std::max(scene_size.x, scene_size.y) / 2.0f;
+			light_center = glm::vec2(scene_min + scene_max) / 2.0f;
+			texel_size = 2.0f * half_size / (float)settings.shadow_map_size;
+		}
+		else
+		{
+			/* Move the sphere's center, as seen by the light, onto a whole texel. The light's view sits at the origin
+			 * and only turns with the light, so texel boundaries then fall on the same places in the world every
+			 * frame. As the camera moves, the box jumps a whole texel at a time, and every texel keeps covering exactly
+			 * what it covered before, instead of sliding over shadow edges. The radius is a whole number of texels, so
+			 * the box's sides land on texel boundaries too. */
+			light_center = glm::floor(light_center / texel_size) * texel_size;
+		}
 
 		/* The view looks down -z, so the nearest point has the largest z. */
 		const glm::mat4 projection =
-		    glm::orthoRH_ZO(light_center.x - radius, light_center.x + radius, light_center.y - radius,
-		                    light_center.y + radius, -scene_max.z, -scene_min.z);
+		    glm::orthoRH_ZO(light_center.x - half_size, light_center.x + half_size, light_center.y - half_size,
+		                    light_center.y + half_size, -scene_max.z, -scene_min.z);
 		(*m_sun_shadow_view_projections)[cascade] = projection * view;
 		m_uniforms.sun_shadow_view_projections[cascade] = projection * view;
 		m_uniforms.sun_shadow_cascade_splits[cascade] = splits[cascade + 1];
