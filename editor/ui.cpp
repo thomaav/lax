@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 // clang-format off
 #pragma clang diagnostic push
@@ -403,6 +404,16 @@ void ui::generate_debug()
 		float fps_text_width = ImGui::CalcTextSize("FPS %.1f").x;
 		ImGui::SetCursorPosX(window_width + (window_width - fps_text_width) * 0.5f);
 		ImGui::Text("FPS %.1f", ImGui::GetIO().Framerate);
+
+		/* The order the render graph runs its passes in this frame. */
+		std::string pass_order = "Passes:";
+		const char *separator = " ";
+		for (const render_pass *pass : m_editor->m_render_graph.get_execution_order())
+		{
+			pass_order += separator + pass->m_name;
+			separator = " > ";
+		}
+		ImGui::TextWrapped("%s", pass_order.c_str());
 
 		/* The sun's shadow map, square, as wide as the window. A depth image samples as red only. */
 		const float shadow_map_width = ImGui::GetContentRegionAvail().x;

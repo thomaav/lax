@@ -8,6 +8,7 @@
 // clang-format on
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -78,7 +79,8 @@ public:
 	render_texture(render_texture &) = delete;
 	render_texture operator=(const render_texture &) = delete;
 
-	render_texture_info m_info = {};
+	/* Given by the passes that create it, so a pass that only reads it may be declared before them. */
+	std::optional<render_texture_info> m_info = {};
 	VkImageUsageFlags m_usage = {};
 	uref<vulkan::texture> m_texture = {};
 };
@@ -132,7 +134,10 @@ private:
 };
 
 /* Passes and resources are declared anew every frame, between reset() and compile(). The physical resources behind
- * them persist across frames, and are only recreated when their declaration changes. */
+ * them persist across frames, and are only recreated when their declaration changes.
+ *
+ * compile() orders the passes by how they use textures: passes that write a texture run in the order they were
+ * declared, and all of them before any pass that only reads it, wherever that pass was declared. */
 class render_graph
 {
 public:
@@ -154,13 +159,21 @@ public:
 	render_texture &get_render_texture(std::string_view name, const render_texture_info &info);
 	render_buffer &get_render_buffer(std::string_view name);
 
+	/* The order compile() chose for this frame's passes. */
+	const std::vector<render_pass *> &get_execution_order() const
+	{
+		return m_execution_order;
+	}
+
 private:
 	void release_textures(render_graph_map<uref<render_texture>> &render_textures);
+	void order_render_passes();
 
 	vulkan::context &m_context;
 
 	/* Render passes, in declaration order. */
 	std::vector<uref<render_pass>> m_render_passes = {};
+	std::vector<render_pass *> m_execution_order = {};
 
 	/* Resources declared this frame. */
 	render_graph_map<uref<render_buffer>> m_render_buffers = {};
