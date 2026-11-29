@@ -14,6 +14,12 @@ layout(location = 0) out vec4 out_color;
 #define MAX_SPOT_LIGHTS 16
 /* Must match sun_shadow_cascade_count in scene.h. */
 #define SUN_SHADOW_CASCADE_COUNT 4
+/* Must match material_debug in settings.h. */
+#define MATERIAL_DEBUG_OFF 0
+#define MATERIAL_DEBUG_BASE_COLOR 1
+#define MATERIAL_DEBUG_METALLIC 2
+#define MATERIAL_DEBUG_ROUGHNESS 3
+#define MATERIAL_DEBUG_NORMAL 4
 
 struct directional_light
 {
@@ -58,6 +64,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint sun_shadow_enabled;
 	uint sun_shadow_cascade_debug;
 	uint normal_mapping;
+	uint material_debug;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -97,6 +104,11 @@ void add_light(inout lighting_terms lighting, vec3 normal, vec3 view_direction, 
 	lighting.diffuse += radiance * n_dot_l;
 	/* Scaling by n_dot_l fades the highlight out as the surface turns away from the light, instead of cutting it off. */
 	lighting.specular += radiance * pow(max(dot(normal, half_vector), 0.0), SHININESS) * n_dot_l;
+}
+
+vec3 srgb_to_linear(vec3 color)
+{
+	return mix(color / 12.92, pow((color + 0.055) / 1.055, vec3(2.4)), greaterThan(color, vec3(0.04045)));
 }
 
 /* Inverse square falloff, windowed to reach zero at the range, as in KHR_lights_punctual. */
@@ -241,10 +253,41 @@ void main()
 		const vec3 tangent_space_normal = texture(normal_map, uv).xyz * 2.0 - 1.0;
 		normal = normalize(mat3(tangent, bitangent, geometric_normal) * tangent_space_normal);
 	}
-	/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base color. */
-	const lighting_terms lighting = compute_lighting(normal, geometric_normal);
-	vec3 color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
-	if (scene_uniforms.sun_shadow_enabled != 0 && scene_uniforms.sun_shadow_cascade_debug != 0)
+	const vec2 metallic_roughness = texture(metallic_roughness_map, uv).bg *
+	                                vec2(mesh_uniforms.metallic_factor, mesh_uniforms.roughness_factor);
+	const float metallic = metallic_roughness.x;
+	const float roughness = metallic_roughness.y;
+
+	vec3 color;
+	if (scene_uniforms.material_debug != MATERIAL_DEBUG_OFF)
+	{
+		/* Tone mapping is skipped for these, but the output is still encoded to sRGB for display. Data views undo that
+		 * encoding, so the screen shows the stored values. */
+		switch (scene_uniforms.material_debug)
+		{
+		case MATERIAL_DEBUG_METALLIC:
+			color = srgb_to_linear(vec3(metallic));
+			break;
+		case MATERIAL_DEBUG_ROUGHNESS:
+			color = srgb_to_linear(vec3(roughness));
+			break;
+		case MATERIAL_DEBUG_NORMAL:
+			color = srgb_to_linear(normal * 0.5 + 0.5);
+			break;
+		default:
+			color = base_color.rgb;
+			break;
+		}
+	}
+	else
+	{
+		/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base
+		 * color. */
+		const lighting_terms lighting = compute_lighting(normal, geometric_normal);
+		color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
+	}
+	if (scene_uniforms.material_debug == MATERIAL_DEBUG_OFF && scene_uniforms.sun_shadow_enabled != 0 &&
+	    scene_uniforms.sun_shadow_cascade_debug != 0)
 	{
 		const vec3 tints[SUN_SHADOW_CASCADE_COUNT] =
 		    vec3[](vec3(1.0, 0.3, 0.3), vec3(0.3, 1.0, 0.3), vec3(0.3, 0.3, 1.0), vec3(1.0, 1.0, 0.3));

@@ -90,7 +90,8 @@ struct scene_uniforms
 	u32 sun_shadow_cascade_debug;
 	/* Whether to light with the normal maps rather than the surface's own normals. */
 	u32 normal_mapping;
-	u32 padding[1];
+	/* A material_debug value. */
+	u32 material_debug;
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];

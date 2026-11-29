@@ -20,6 +20,7 @@ void editor::build_default_settings()
 	m_settings.sample_count = VK_SAMPLE_COUNT_4_BIT;
 	m_settings.enable_alpha_to_coverage = true;
 	m_settings.enable_normal_mapping = true;
+	m_settings.material_debug = material_debug::off;
 	m_settings.shadow_depth_bias_constant = 0.0f;
 	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.shadow_pcf_radius = 1;
@@ -332,9 +333,11 @@ void editor::draw()
 					    cmd_buf.bind_pipeline(m_tonemap_pipeline, VK_PIPELINE_BIND_POINT_GRAPHICS);
 					    cmd_buf.set_texture(0, *hdr_resolve.m_texture, m_context.m_default_sampler,
 					                        VK_PIPELINE_BIND_POINT_GRAPHICS);
+					    /* The material debug views are values to show as they are, not light. */
+					    const bool raw = m_settings.material_debug != material_debug::off;
 					    cmd_buf.push_constants(tonemap_uniforms{
-					        .exposure = std::exp2(m_settings.exposure),
-					        .tone_mapper = (u32)m_settings.tone_mapper,
+					        .exposure = raw ? 1.0f : std::exp2(m_settings.exposure),
+					        .tone_mapper = (u32)(raw ? tone_mapper::none : m_settings.tone_mapper),
 					    });
 					    vkCmdDraw(cmd_buf.m_handle, 3, 1, 0, 0);
 				    }

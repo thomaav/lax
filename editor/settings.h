@@ -17,6 +17,16 @@ enum class tone_mapper : u32
 	aces,
 };
 
+/* Must match the MATERIAL_DEBUG_* values in basic.frag. */
+enum class material_debug : u32
+{
+	off,
+	base_color,
+	metallic,
+	roughness,
+	normal,
+};
+
 struct settings
 {
 	/* Set from the settings window. */
@@ -27,6 +37,8 @@ struct settings
 	VkSampleCountFlagBits sample_count;
 	bool enable_alpha_to_coverage;
 	bool enable_normal_mapping;
+	/* Shows one of the inputs to lighting instead of the lit scene. */
+	material_debug material_debug;
 	/* In stops, each doubling or halving the light. */
 	float exposure;
 	tone_mapper tone_mapper;
