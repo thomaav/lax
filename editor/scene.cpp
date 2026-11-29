@@ -210,21 +210,7 @@ void scene::update_sun_shadow(const settings &settings)
 		}
 	}
 
-	/* The camera's view frustum in world space: its corners in normalized device coordinates, transformed back. Each
-	 * edge runs from a corner on the near plane to one on the far plane. */
-	const glm::mat4 inverse_view_projection = glm::inverse(m_camera.m_projection * m_camera.m_view);
-	std::array<glm::vec3, 4> near_corners = {};
-	std::array<glm::vec3, 4> far_corners = {};
-	for (u32 corner = 0; corner < 4; ++corner)
-	{
-		const glm::vec2 ndc = glm::vec2(corner & 1 ? 1.0f : -1.0f, corner & 2 ? 1.0f : -1.0f);
-		const glm::vec4 near_corner = inverse_view_projection * glm::vec4(ndc, 0.0f, 1.0f);
-		const glm::vec4 far_corner = inverse_view_projection * glm::vec4(ndc, 1.0f, 1.0f);
-		near_corners[corner] = glm::vec3(near_corner) / near_corner.w;
-		far_corners[corner] = glm::vec3(far_corner) / far_corner.w;
-	}
-
-	/* Split the frustum by distance from the camera, up to the shadow distance. Perspective makes things shrink with
+	/* Split the view by distance from the camera, up to the shadow distance. Perspective makes things shrink with
 	 * distance, so even splits waste resolution far away, while splits growing by a constant factor (logarithmic) give
 	 * every cascade texels of the same size on screen but leave the first one tiny. Blend between the two. */
 	const float near = m_camera.get_near();
@@ -239,37 +225,51 @@ void scene::update_sun_shadow(const settings &settings)
 		splits[cascade] = glm::mix(even, logarithmic, settings.shadow_cascade_split_lambda);
 	}
 
+	/* How far the frustum's corners are from the view axis, per unit of distance along it: half the diagonal of the
+	 * view at distance 1. */
+	const float tan_half_fov = std::tan(m_camera.get_fov() / 2.0f);
+	const float corner_spread =
+	    tan_half_fov * std::sqrt(1.0f + m_camera.get_aspect_ratio() * m_camera.get_aspect_ratio());
+
 	m_sun_shadow_view_projections.emplace();
 	for (u32 cascade = 0; cascade < sun_shadow_cascade_count; ++cascade)
 	{
-		/* The part of the frustum between this cascade's splits. The distance along the view direction grows linearly
-		 * along each edge, so a split's corners are as far along the edges as the split is from the near plane to the
-		 * far plane. */
-		glm::vec2 cascade_min = glm::vec2(std::numeric_limits<float>::max());
-		glm::vec2 cascade_max = glm::vec2(std::numeric_limits<float>::lowest());
-		for (const float split : { splits[cascade], splits[cascade + 1] })
-		{
-			const float t = (split - near) / (far - near);
-			for (u32 corner = 0; corner < 4; ++corner)
-			{
-				const glm::vec3 position = glm::mix(near_corners[corner], far_corners[corner], t);
-				const glm::vec2 light_position = glm::vec2(view * glm::vec4(position, 1.0f));
-				cascade_min = glm::min(cascade_min, light_position);
-				cascade_max = glm::max(cascade_max, light_position);
-			}
-		}
+		/* Fit a sphere around the part of the frustum between this cascade's splits, rather than a box. The slice keeps
+		 * its shape however the camera turns, so the sphere's radius, and with it the size of the shadow map's texels,
+		 * stays the same. A box fitted to the slice would change size as it turns, scaling the texels and making shadow
+		 * edges shimmer.
+		 *
+		 * The slice's corners are start * corner_spread from the view axis at its start, and end * corner_spread at its
+		 * end. The tightest sphere is centered on the view axis, x past the start, where it is as far from the corners
+		 * at the start as from those at the end: x^2 + start_radius^2 = (length - x)^2 + end_radius^2. It's no further
+		 * along than the end, as then the corners at the end alone decide its size.
+		 *
+		 * It's computed from the camera's field of view rather than from the frustum's corners in world space. Those
+		 * come from inverting the camera's matrices, which rounds differently as the camera moves, changing the radius
+		 * by centimeters from frame to frame. */
+		const float start = splits[cascade];
+		const float end = splits[cascade + 1];
+		const float length = end - start;
+		const float start_radius = start * corner_spread;
+		const float end_radius = end * corner_spread;
+		const float x = std::min(
+		    (length * length + end_radius * end_radius - start_radius * start_radius) / (2.0f * length), length);
+		const float radius = std::sqrt(
+		    std::max(x * x + start_radius * start_radius, (length - x) * (length - x) + end_radius * end_radius));
+		const glm::vec3 center = m_camera.get_position() + m_camera.get_forward() * (start + x);
+		/* One shadow map texel's width in world space. */
+		const float texel_size = 2.0f * radius / (float)settings.shadow_map_size;
+		const glm::vec2 light_center = glm::vec2(view * glm::vec4(center, 1.0f));
 
 		/* The view looks down -z, so the nearest point has the largest z. */
 		const glm::mat4 projection =
-		    glm::orthoRH_ZO(cascade_min.x, cascade_max.x, cascade_min.y, cascade_max.y, -scene_max.z, -scene_min.z);
+		    glm::orthoRH_ZO(light_center.x - radius, light_center.x + radius, light_center.y - radius,
+		                    light_center.y + radius, -scene_max.z, -scene_min.z);
 		(*m_sun_shadow_view_projections)[cascade] = projection * view;
 		m_uniforms.sun_shadow_view_projections[cascade] = projection * view;
 		m_uniforms.sun_shadow_cascade_splits[cascade] = splits[cascade + 1];
 
-		/* One shadow map texel's width in world space, the larger if the fitted box isn't square. Wider PCF kernels
-		 * compare against texels farther from the point, so they need a larger offset. */
-		const float texel_size =
-		    std::max(cascade_max.x - cascade_min.x, cascade_max.y - cascade_min.y) / (float)settings.shadow_map_size;
+		/* Wider PCF kernels compare against texels farther from the point, so they need a larger offset. */
 		m_uniforms.sun_shadow_normal_offsets[cascade] =
 		    settings.shadow_normal_offset * texel_size * (float)(settings.shadow_pcf_radius + 1);
 	}

@@ -144,6 +144,20 @@ public:
 	{
 		return m_position;
 	}
+	/* The direction the camera looks in, unit length. */
+	glm::vec3 get_forward() const
+	{
+		return m_forward;
+	}
+	/* Vertical, in radians. */
+	float get_fov() const
+	{
+		return m_fov;
+	}
+	float get_aspect_ratio() const
+	{
+		return m_aspect_ratio;
+	}
 	float get_near() const
 	{
 		return m_near;
