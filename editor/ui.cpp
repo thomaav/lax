@@ -95,7 +95,7 @@ void ui::generate_frame(const vulkan::texture &viewport_texture, const vulkan::t
 {
 	assert_if(nullptr == m_editor, "UI has no editor reference");
 	update_texture(m_viewport_texture, viewport_texture.m_image_view);
-	update_texture(m_shadow_map_texture, *shadow_map_texture.m_layer_views[0]);
+	update_texture(m_shadow_map_texture, *shadow_map_texture.m_layer_views[m_shadow_map_cascade]);
 
 	ImGui_ImplVulkan_NewFrame();
 	ImGui_ImplGlfw_NewFrame();
@@ -294,6 +294,7 @@ void ui::generate_properties()
 				 * narrow the window, shrinking the image until the scrollbar went away again, every other frame. A
 				 * depth image samples as red only. */
 				ImGui::SeparatorText("Shadow map");
+				ImGui::SliderInt("Cascade", &m_shadow_map_cascade, 0, (int)sun_shadow_cascade_count - 1);
 				const ImVec2 available = ImGui::GetContentRegionAvail();
 				const float shadow_map_size = std::max(std::min(available.x, available.y), 64.0f);
 				ImGui::Image((ImTextureID)m_shadow_map_texture.m_descriptor_set,
@@ -379,6 +380,7 @@ void ui::generate_settings()
 		                 ImGuiSliderFlags_AlwaysClamp);
 		ImGui::DragFloat("Split", &m_editor->m_settings.shadow_cascade_split_lambda, 0.01f, 0.0f, 1.0f, "%.2f",
 		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::Checkbox("Show cascades", &m_editor->m_settings.shadow_cascade_debug);
 		ImGui::SeparatorText("Shadow bias");
 		ImGui::DragFloat("Constant", &m_editor->m_settings.shadow_depth_bias_constant, 1.0f, 0.0f, 1000.0f, "%.0f",
 		                 ImGuiSliderFlags_AlwaysClamp);

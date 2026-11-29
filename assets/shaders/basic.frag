@@ -52,6 +52,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint spot_light_count;
 	uint sun_shadow_pcf_radius;
 	uint sun_shadow_enabled;
+	uint sun_shadow_cascade_debug;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -193,7 +194,14 @@ void main()
 	}
 	/* Specular is reflected off the surface rather than scattered inside it, so it is not tinted by the base color. */
 	const lighting_terms lighting = compute_lighting(normal);
-	const vec3 color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
+	vec3 color = base_color.rgb * lighting.diffuse + SPECULAR_STRENGTH * lighting.specular;
+	if (scene_uniforms.sun_shadow_enabled != 0 && scene_uniforms.sun_shadow_cascade_debug != 0)
+	{
+		const vec3 tints[SUN_SHADOW_CASCADE_COUNT] =
+		    vec3[](vec3(1.0, 0.3, 0.3), vec3(0.3, 1.0, 0.3), vec3(0.3, 0.3, 1.0), vec3(1.0, 1.0, 0.3));
+		const uint cascade = sun_shadow_cascade();
+		color *= cascade < SUN_SHADOW_CASCADE_COUNT ? tints[cascade] : vec3(1.0);
+	}
 
 #if defined(ALPHA_TO_COVERAGE)
 	/* Sharpen alpha into a ramp about one pixel wide around the cutoff, which the hardware turns into sample coverage. */

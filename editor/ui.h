@@ -76,6 +76,8 @@ private:
 
 	ui_texture m_viewport_texture = {};
 	ui_texture m_shadow_map_texture = {};
+	/* The cascade whose layer of the shadow map is shown. */
+	int m_shadow_map_cascade = 0;
 
 	std::optional<frame_time_history::clock::time_point> m_last_frame_time = {};
 	float m_frame_time_ms = 0.0f;

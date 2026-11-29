@@ -102,6 +102,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 		}
 	}
 	m_uniforms.sun_shadow_enabled = m_sun_shadow_light.has_value();
+	m_uniforms.sun_shadow_cascade_debug = settings.shadow_cascade_debug;
 	m_uniforms.directional_light_count = 0;
 	auto add_directional_light = [this](const directional_light &light)
 	{

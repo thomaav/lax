@@ -43,6 +43,8 @@ struct settings
 	/* From 0, splitting the distance evenly between the cascades, to 1, each cascade reaching the same factor further
 	 * than the last. */
 	float shadow_cascade_split_lambda;
+	/* Tints each cascade a different color. */
+	bool shadow_cascade_debug;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;
