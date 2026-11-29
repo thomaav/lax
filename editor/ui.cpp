@@ -437,10 +437,9 @@ void ui::generate_debug()
 				const render_pass &pass = *passes[pass_idx];
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
-				const bool open = ImGui::TreeNodeEx(pass.m_name.c_str(),
-				                                    ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_SpanAllColumns |
-				                                        ImGuiTreeNodeFlags_NoTreePushOnOpen,
-				                                    "%zu. %s", pass_idx + 1, pass.m_name.c_str());
+				const bool open = ImGui::TreeNodeEx(
+				    pass.m_name.c_str(), ImGuiTreeNodeFlags_SpanAllColumns | ImGuiTreeNodeFlags_NoTreePushOnOpen,
+				    "%zu. %s", pass_idx + 1, pass.m_name.c_str());
 				ImGui::TableNextColumn();
 				ImGui::Text("%zu", pass.get_barrier_count());
 				if (!open)
