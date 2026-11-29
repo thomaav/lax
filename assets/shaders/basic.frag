@@ -100,7 +100,8 @@ float distance_attenuation(float distance, float range)
 
 /* The cascade this point falls in, by its distance along the camera's view direction, or SUN_SHADOW_CASCADE_COUNT
  * beyond the last one. Near the end of a cascade, blend is how far across the band before the next one the point
- * is, from 0 to 1, so the two can be blended instead of switching abruptly. */
+ * is, from 0 to 1, so the two can be blended instead of switching abruptly. After the last cascade comes no shadow,
+ * so shadows fade out towards the shadow distance. */
 uint sun_shadow_cascade(out float blend)
 {
 	const float depth = -(scene_uniforms.view * vec4(position, 1.0)).z;
@@ -110,7 +111,7 @@ uint sun_shadow_cascade(out float blend)
 		++cascade;
 	}
 	blend = 0.0;
-	if (cascade + 1 < SUN_SHADOW_CASCADE_COUNT)
+	if (cascade < SUN_SHADOW_CASCADE_COUNT)
 	{
 		const float width = scene_uniforms.sun_shadow_cascade_blend_widths[cascade];
 		const float band_start = scene_uniforms.sun_shadow_cascade_splits[cascade] - width;
@@ -156,7 +157,12 @@ float sun_shadow(vec3 normal)
 		return 1.0;
 	}
 	const float lit = sun_shadow_cascade_lit(cascade, normal);
-	return blend > 0.0 ? mix(lit, sun_shadow_cascade_lit(cascade + 1, normal), blend) : lit;
+	if (blend == 0.0)
+	{
+		return lit;
+	}
+	const float next_lit = cascade + 1 < SUN_SHADOW_CASCADE_COUNT ? sun_shadow_cascade_lit(cascade + 1, normal) : 1.0;
+	return mix(lit, next_lit, blend);
 }
 
 lighting_terms compute_lighting(vec3 normal)
