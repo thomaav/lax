@@ -56,6 +56,11 @@ void instance::add_extension(const char *extension)
 
 void instance::check_layers_available()
 {
+#ifdef NDEBUG
+	/* Validation checks every Vulkan call on the CPU, which dominates the frame time, so release builds go without. */
+	logger::info("Release build, VK_LAYER_KHRONOS_validation disabled");
+	return;
+#endif
 	u32 layer_count = 0;
 	vkEnumerateInstanceLayerProperties(&layer_count, nullptr);
 
