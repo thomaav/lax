@@ -23,6 +23,7 @@ void editor::build_default_settings()
 	m_settings.shadow_depth_bias_slope = 1.5f;
 	m_settings.shadow_pcf_radius = 1;
 	m_settings.shadow_map_size = 2048;
+	m_settings.shadow_normal_offset = 0.5f;
 	m_settings.exposure = 0.0f;
 	m_settings.tone_mapper = tone_mapper::aces;
 	/* Half the size of RGBA16F, without the alpha and sign bits lit color doesn't need, but rendering to it is optional

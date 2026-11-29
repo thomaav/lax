@@ -130,7 +130,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 			};
 		}
 	}
-	update_sun_shadow();
+	update_sun_shadow(settings);
 
 	/* Update materials. */
 	m_mesh_pipelines.m_alpha_to_coverage = settings.enable_alpha_to_coverage;
@@ -156,7 +156,7 @@ void scene::update(vulkan::context &context, const settings &settings)
 	}
 }
 
-void scene::update_sun_shadow()
+void scene::update_sun_shadow(const settings &settings)
 {
 	m_sun_shadow_view_projection.reset();
 	if (m_uniforms.directional_light_count == 0 || m_static_mesh_storage.empty())
@@ -194,6 +194,13 @@ void scene::update_sun_shadow()
 	    glm::orthoRH_ZO(light_min.x, light_max.x, light_min.y, light_max.y, -light_max.z, -light_min.z);
 	m_sun_shadow_view_projection = projection * view;
 	m_uniforms.sun_shadow_view_projection = *m_sun_shadow_view_projection;
+
+	/* One shadow map texel's width in world space, the larger if the fitted box isn't square. Wider PCF kernels
+	 * compare against texels farther from the point, so they need a larger offset. */
+	const float texel_size =
+	    std::max(light_max.x - light_min.x, light_max.y - light_min.y) / (float)settings.shadow_map_size;
+	m_uniforms.sun_shadow_normal_offset =
+	    settings.shadow_normal_offset * texel_size * (float)(settings.shadow_pcf_radius + 1);
 }
 
 entity scene::create_entity()

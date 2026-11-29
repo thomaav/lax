@@ -363,6 +363,8 @@ void ui::generate_settings()
 		                 ImGuiSliderFlags_AlwaysClamp);
 		ImGui::DragFloat("Slope", &m_editor->m_settings.shadow_depth_bias_slope, 0.05f, 0.0f, 20.0f, "%.2f",
 		                 ImGuiSliderFlags_AlwaysClamp);
+		ImGui::DragFloat("Normal", &m_editor->m_settings.shadow_normal_offset, 0.05f, 0.0f, 10.0f, "%.2f texels",
+		                 ImGuiSliderFlags_AlwaysClamp);
 	}
 	ImGui::End();
 }

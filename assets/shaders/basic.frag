@@ -46,6 +46,7 @@ layout(std140, set = 0, binding = 0) uniform uniforms_block
 	uint point_light_count;
 	uint spot_light_count;
 	uint sun_shadow_pcf_radius;
+	float sun_shadow_normal_offset;
 	directional_light directional_lights[MAX_DIRECTIONAL_LIGHTS];
 	point_light point_lights[MAX_POINT_LIGHTS];
 	spot_light spot_lights[MAX_SPOT_LIGHTS];
@@ -89,10 +90,13 @@ float distance_attenuation(float distance, float range)
 }
 
 /* How much of the sun reaches this point, from 0 in shadow to 1 lit. */
-float sun_shadow()
+float sun_shadow(vec3 normal)
 {
+	/* Looking up a point slightly off the surface keeps the surface from shadowing itself, where its own depths in
+	 * nearby texels are nearer to the sun than the point. */
+	const vec3 offset_position = position + normal * scene_uniforms.sun_shadow_normal_offset;
 	/* The projection is orthographic, so w is 1 and clip space is already normalized device coordinates. */
-	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projection * vec4(position, 1.0)).xyz;
+	const vec3 light_ndc = (scene_uniforms.sun_shadow_view_projection * vec4(offset_position, 1.0)).xyz;
 	/* The shadow pass's viewport is flipped like the scene's, so y = 1 is the top row, v = 0. */
 	const vec2 uv = vec2(light_ndc.x * 0.5 + 0.5, 0.5 - light_ndc.y * 0.5);
 	/* Each tap compares this point's depth from the sun against what the sun saw nearest around uv: lit where it is
@@ -119,7 +123,7 @@ lighting_terms compute_lighting(vec3 normal)
 	for (uint i = 0; i < scene_uniforms.directional_light_count; ++i)
 	{
 		const directional_light light = scene_uniforms.directional_lights[i];
-		const float shadow = i == 0 ? sun_shadow() : 1.0;
+		const float shadow = i == 0 ? sun_shadow(normal) : 1.0;
 		add_light(lighting, normal, view_direction, light.direction.xyz, light.radiance.rgb * shadow);
 	}
 	for (uint i = 0; i < scene_uniforms.point_light_count; ++i)

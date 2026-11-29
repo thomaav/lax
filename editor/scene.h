@@ -74,12 +74,16 @@ struct scene_uniforms
 	u32 spot_light_count;
 	/* Taps from the center in each direction, so (2r + 1)^2 shadow map comparisons. */
 	u32 sun_shadow_pcf_radius;
+	/* World space distance to move a point along its normal before looking it up in the shadow map. */
+	float sun_shadow_normal_offset;
+	u32 padding[3];
 	gpu_directional_light directional_lights[max_directional_lights];
 	gpu_point_light point_lights[max_point_lights];
 	gpu_spot_light spot_lights[max_spot_lights];
 };
-static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 3 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 * 2 * max_directional_lights +
-                                            4 * 4 * 2 * max_point_lights + 4 * 4 * 3 * max_spot_lights,
+static_assert(sizeof(scene_uniforms) == 4 * 4 * 4 * 3 + 4 * 4 + 4 * 4 + 4 * 4 + 4 * 4 +
+                                            4 * 4 * 2 * max_directional_lights + 4 * 4 * 2 * max_point_lights +
+                                            4 * 4 * 3 * max_spot_lights,
               "Unexpected scene struct uniform size");
 
 class scene
@@ -116,7 +120,7 @@ public:
 	vulkan::pipeline m_grid_pipeline = {};
 
 private:
-	void update_sun_shadow();
+	void update_sun_shadow(const settings &settings);
 
 	entity m_entity = 0;
 	VkSampleCountFlagBits m_sample_count = VK_SAMPLE_COUNT_1_BIT;

@@ -36,6 +36,8 @@ struct settings
 	u32 shadow_pcf_radius;
 	/* Width and height of the sun's shadow map. */
 	u32 shadow_map_size;
+	/* In shadow map texels, times the PCF radius plus one, see scene_uniforms::sun_shadow_normal_offset. */
+	float shadow_normal_offset;
 
 	/* The scene is lit into hdr_color_format, then tone mapped into color_format for display. */
 	VkFormat hdr_color_format;
