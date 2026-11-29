@@ -18,7 +18,9 @@ struct vertex
 	glm::vec3 position = {};
 	glm::vec3 normal = {};
 	glm::vec2 uv = {};
-	glm::vec4 color = {};
+	/* Points along increasing u, as in glTF. w is 1 or -1: the bitangent, along v, is cross(normal, tangent) * w,
+	 * which flips where the texture is mirrored. */
+	glm::vec4 tangent = {};
 };
 static_assert(sizeof(vertex) == 48, "Unexpected struct vertex size");
 

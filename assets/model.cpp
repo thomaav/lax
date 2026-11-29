@@ -22,7 +22,9 @@ namespace assets
 void model::load(const char *path)
 {
 	Assimp::Importer importer = {};
-	const aiScene *scene = importer.ReadFile(path, aiProcess_FlipUVs);
+	/* Assimp's glTF importer flips v, and aiProcess_FlipUVs flips it back to glTF's, with v = 0 at the top of the
+	 * image. Tangents come from the file where it has them, and are generated from the UVs where it doesn't. */
+	const aiScene *scene = importer.ReadFile(path, aiProcess_FlipUVs | aiProcess_CalcTangentSpace);
 	assert_if(nullptr == scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || nullptr == scene->mRootNode,
 	          "Assimp could not load %s", path);
 
@@ -150,16 +152,16 @@ void model::load_mesh(const aiMesh *assimp_mesh, const glm::mat4 &transform)
 			vertex.uv = { uv.x, uv.y };
 		}
 
-		/* Get color. */
-		if (assimp_mesh->HasVertexColors(0))
+		/* Get tangent. Assimp gives the bitangent rather than glTF's sign, computing it from the sign for tangents
+		 * from the file, so the sign is recovered from which way the bitangent points. */
+		if (assimp_mesh->HasTangentsAndBitangents())
 		{
-			const aiColor4D &color = assimp_mesh->mColors[0][v_idx];
-			vertex.color = { color.r, color.g, color.b, color.a };
-		}
-		else
-		{
-			float random_color = random_float();
-			vertex.color = { random_color, random_color, random_color, 1.0f };
+			const aiVector3D &tangent = assimp_mesh->mTangents[v_idx];
+			const aiVector3D &bitangent = assimp_mesh->mBitangents[v_idx];
+			const glm::vec3 t = { tangent.x, tangent.y, tangent.z };
+			const glm::vec3 b = { bitangent.x, bitangent.y, bitangent.z };
+			const float sign = glm::dot(glm::cross(vertex.normal, t), b) < 0.0f ? -1.0f : 1.0f;
+			vertex.tangent = glm::vec4(t, sign);
 		}
 
 		mesh.m_vertices.push_back(vertex);
